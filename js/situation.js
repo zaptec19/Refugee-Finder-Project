@@ -171,7 +171,7 @@ function mapItem() {
   return {
     kind: "map", key: `map:${S.id}`, label: `Map: ${S.title}`, what: `Map: ${S.title} (origin and host countries)`,
     place: place(), year: S.years?.[1], source_short: `Natural Earth; ${SRC[figId]?.short || ""}`.replace(/; $/, ""),
-    source_label: `${MAP_SOURCE.mini.replace(/^Borders: /, "")}; figures: ${SRC[figId]?.short || ""}`, release: `Natural Earth ${MAP_SOURCE.release}, India point of view`,
+    source_label: `${MAP_SOURCE.credit}; figures: ${SRC[figId]?.short || ""}`, release: `Natural Earth ${MAP_SOURCE.release}, India point of view`,
     csl: ne?.csl, csls: [SRC[figId]?.csl].filter(Boolean),
     situation_id: S.id, situation_title: S.title, url: `situation.html?id=${S.id}`,
   };

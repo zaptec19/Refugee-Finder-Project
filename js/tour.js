@@ -58,13 +58,16 @@ export const PAGE_CARDS = [
     text: "Pin numbers, charts and readings with their + buttons. My collection keeps them, ready to export with citations." },
 ];
 
+// touch screens tap, mouse devices click
+const TAP = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches ? "Tap" : "Click";
+
 export const TOURS = {
   // the home tour, 9 cards: 2 on home, then 7 on a real example (Sri Lankan refugees in India)
   home: [
     { page: "home", part: "Home", target: "#q", avoid: [".home__search", ".home__try"], side: true, title: "Ask anything",
       text: "Ask about a country, a group or two countries, like “Tamils who fled to India”. Not sure where to start? Try an example." },
     { page: "home", part: "Home", target: "#globe", marks: [".home__key", "#range-btn"], side: true, title: "The globe", go: EXAMPLE, note: "Next: a real example",
-      text: "Shading shows people displaced from each country. Click a country to preview it, click again to open it. The year button changes the year and shows the colour key." },
+      text: `Shading shows people displaced from each country. ${TAP} a country to preview it, ${TAP.toLowerCase()} again to open it. The year button changes the year and shows the colour key.` },
     { page: "situation", part: "Example page", id: "top", target: [".topbar__back", ".topbar__fmt"], marks: [".topbar__fmt", ".topbar__learn"], phoneMenu: true,
       title: "Top bar",
       text: "Back takes you to the previous brief or Home. Switch between Indian (1,00,000) and international (100,000) numbers, and open Learn for plain explanations." },

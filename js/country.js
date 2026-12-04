@@ -97,7 +97,7 @@ try {
   const idmcFlows = flowKeys;
   main.innerHTML = `<div class="page page--narrow">
     <div class="country-head"><div><p class="eyebrow">Country${c.region ? ` · ${esc(c.region)}` : ""}</p><h1>${esc(c.name)}</h1>
-      ${subtitle ? `<p class="country-sub">${esc(subtitle)}</p>` : ""}</div><figure class="mini-globe country-globe" id="cg" style="margin:0"></figure></div>
+      ${subtitle ? `<p class="country-sub">${esc(subtitle)}</p>` : ""}</div><figure class="mini-globe country-globe" id="cg"></figure></div>
     <div class="card-grid">
       ${card("Refugees hosted", last(c.hosted.refugees), "year-end total, all origins (UNHCR)", "refugee")}
       ${card("Other people in need of international protection hosted", last(c.hosted.oip), "year-end total, all origins (UNHCR); a separate group, not added to refugees", "oip")}

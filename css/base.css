@@ -604,7 +604,7 @@ dialog.export { width: min(520px, calc(100vw - 32px)); }
 .req__actions { margin-top: var(--s-4); }
 .req__pre { white-space: pre-wrap; background: var(--surface-2); padding: var(--s-3); border-radius: var(--r-control); font-size: var(--fs-13); }
 .country-head { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--s-6); margin-bottom: var(--s-6); }
-.country-globe { width: 200px; flex: none; }
+.country-globe { width: 200px; flex: none; margin: 0; }
 .country-sub { margin: var(--s-2) 0 0; color: var(--muted); font-size: var(--fs-15); max-width: 62ch; }
 .country-key { margin: var(--s-3) 0 0; }
 .country-ratio { margin: var(--s-2) 0 0; padding: var(--s-2) var(--s-3); border-left: 3px solid var(--line-strong); color: var(--ink); max-width: 72ch; }
@@ -1900,3 +1900,35 @@ html.sp-sheet .map-standin { z-index: 75; }
   height: 0; min-height: 0; margin-top: 0; margin-bottom: 0; padding-top: 0; padding-bottom: 0; overflow: hidden; }
 :root .mini-globe.is-morph-collapsed { border-top-width: 0; border-bottom-width: 0; box-shadow: none; }
 .sit:has(> .sit__side.is-morph-collapsed.is-morph-col) { grid-template-columns: var(--rail-w) minmax(0, var(--col-max)) 0px; }
+
+/* ================================================================== globe hint (feedback, Dec 2026)
+   "Click a country for details" ("Tap" on touch screens) at the top of the globe, until a country preview has been
+   opened once this session (sessionStorage wv1:hint-seen); then the small caption hint returns. It never takes a
+   click: the country under it still gets it. */
+.globe-hint {
+  position: absolute; top: 2px; left: 50%; transform: translateX(-50%); z-index: 2; margin: 0;
+  pointer-events: none; white-space: nowrap;
+  font-size: 0.875rem; line-height: 1.3; font-weight: 500; color: var(--ink);
+  padding: 5px 12px; border-radius: 999px; border: 1px solid var(--line-strong);
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  box-shadow: 0 2px 10px rgb(0 0 0 / 0.18);
+}
+.globe-hint[hidden] { display: none; }
+@media (max-height: 560px) { .globe-hint { top: 0; } }
+
+/* ================================================================== country page on phones (feedback, Dec 2026)
+   Under 600 px: the name and subtitle, then the headline cards and the two notes under them, then the map, then the
+   charts and the rest. The head's box steps aside (display: contents) so its two parts can take their own places;
+   wider screens keep the map beside the title. */
+@media (max-width: 599.98px) {
+  .page-country .page--narrow { display: flex; flex-direction: column; }
+  .page-country .country-head { display: contents; }
+  .page-country .country-head > div:first-child { order: 0; margin-bottom: var(--s-5); }
+  .page-country .page--narrow > .card-grid { order: 1; }
+  .page-country .page--narrow > .country-key { order: 2; }
+  .page-country .page--narrow > .country-ratio { order: 3; }
+  .page-country .country-globe { order: 4; margin-top: var(--s-6); margin-inline: auto; }
+  .page-country .page--narrow > :not(.card-grid, .country-key, .country-ratio, .country-head) { order: 5; }
+}
+/* "What does this mean?" never breaks across two lines */
+.map-src__about { white-space: nowrap; }

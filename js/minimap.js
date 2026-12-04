@@ -17,6 +17,7 @@ import polylabel from "https://cdn.jsdelivr.net/npm/polylabel@2.0.1/+esm";
 import { worldFeatures } from "./geo.js";
 import { esc, fmt } from "./format.js";
 import { MAP_SOURCE, PART_OF } from "./config.js";
+import { bordersNoteHTML, wireBordersNotes } from "./borders.js";
 
 const SMALL = 240;
 const LARGE = 640;
@@ -81,7 +82,8 @@ export async function renderMiniGlobe(el, opts) {
     <div class="mini-globe__legend small muted${base.hostPairs.length > 1 ? " mini-globe__legend--stack" : ""}" aria-hidden="true">
       ${base.fo ? `<span><i class="sw sw-o"></i>${esc(originName)}</span>` : ""}${base.hostPairs.map((h) => `<span><i class="sw sw-h"></i>${esc(h.name)}</span>`).join("")}
     </div>${note}
-    <div class="mini-globe__src map-src"><span title="${esc(MAP_SOURCE.miniTitle)}">${esc(MAP_SOURCE.mini)}</span> · <a href="datasets.html#maps">About borders</a></div>`;
+    <div class="mini-globe__src map-src"><span title="${esc(MAP_SOURCE.miniTitle)}">${esc(MAP_SOURCE.mini)}</span> ${bordersNoteHTML()}</div>`;
+  wireBordersNotes(el);
   if (opts.onExpand) {
     const btn = el.querySelector(".mini-globe__btn");
     btn.addEventListener("click", () => opts.onExpand(btn));

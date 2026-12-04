@@ -132,6 +132,7 @@ export function initPage({ page, dark = false } = {}) {
 
   // top-bar search: load the search panel on first focus only
   const ask = header.querySelector("#ask-top");
+  phonePlaceholder(ask, "Ask: a country, a group or a question");
   if (ask) {
     const go = async () => {
       ask.removeEventListener("focus", go);
@@ -234,6 +235,16 @@ ${hasTour ? `<button class="pill topbar__tour" id="tour-btn" type="button" aria-
 function syncFormatButtons() {
   const m = mode();
   document.querySelectorAll("[data-fmt]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.fmt === m)));
+}
+
+/** Under 600 px the search box says less, so its placeholder fits: "Search a country or group". */
+export const PHONE_PLACEHOLDER = "Search a country or group";
+export function phonePlaceholder(input, long) {
+  if (!input) return;
+  const mq = matchMedia("(max-width: 599.98px)");
+  const set = () => { input.placeholder = mq.matches ? PHONE_PLACEHOLDER : long; };
+  set();
+  mq.addEventListener?.("change", set);
 }
 
 export function updateCollectionBadge() {

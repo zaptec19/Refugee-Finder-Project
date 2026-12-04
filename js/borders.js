@@ -1,16 +1,22 @@
-// "About borders": the one borders note, shown in a small popover next to the link (a native [popover] placed
-// beside the link, inside the same container, so it also works inside the big map's modal dialog).
-// Esc and a click outside close it. Mini globes link to datasets.html#maps instead, to save space.
+// The borders line under every map: "Borders: Natural Earth, drawn as India officially shows them. What does this mean?"
+// "What does this mean?" opens a small popover next to it (a native [popover] placed beside the link, inside the same
+// container, so it also works inside the big map's side panel) with three plain sentences and the full Natural Earth
+// credit with its release. Esc and a click outside close it.
 import { MAP_SOURCE } from "./config.js";
 import { esc } from "./format.js";
 
 let seq = 0;
 
-/** The "About borders" link and its popover. */
+/** The "What does this mean?" link and its popover. */
 export function bordersNoteHTML() {
   const id = `borders-note-${++seq}`;
-  return `<button type="button" class="linklike map-src__about" popovertarget="${id}">About borders</button><div id="${id}" popover class="borders-pop" role="note">
-      <p class="borders-pop__h">About borders</p><p>${esc(MAP_SOURCE.bordersNote)}</p><p><a href="datasets.html#maps">Map data on the Datasets page &rsaquo;</a></p><p class="small muted">IDMC data is used for non-commercial research under IDMC's terms.</p></div>`;
+  return `<button type="button" class="linklike map-src__about" popovertarget="${id}">What does this mean?</button><div id="${id}" popover class="borders-pop" role="note">
+      <p class="borders-pop__h">About borders</p><p>${esc(MAP_SOURCE.bordersNote)}</p><p class="small">Source: ${esc(MAP_SOURCE.citation)}</p><p><a href="datasets.html#maps">Map data on the Datasets page &rsaquo;</a></p><p class="small muted">IDMC data is used for non-commercial research under IDMC's terms.</p></div>`;
+}
+
+/** The whole borders line, with the link: "Borders: Natural Earth, drawn as India officially shows them. What does this mean?" */
+export function bordersLineHTML() {
+  return `<span class="map-src__borders">${esc(MAP_SOURCE.bordersLine)}</span> ${bordersNoteHTML()}`;
 }
 
 /** Put each borders popover under root next to its link when it opens (above it if there is no room below). */

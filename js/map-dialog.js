@@ -7,7 +7,7 @@ import { getJSON } from "./data.js";
 import { esc, fmt, mode, setMode } from "./format.js";
 import { openSide } from "./popout.js";
 import { MAP_SOURCE } from "./config.js";
-import { bordersNoteHTML, wireBordersNotes } from "./borders.js";
+import { bordersLineHTML, wireBordersNotes } from "./borders.js";
 import { pinButton } from "./icons.js";
 import { pin, syncPins } from "./collection.js";
 import { figuresFor } from "./map-figures.js";
@@ -82,7 +82,7 @@ export function openMapDialog({ S, MEAS, SRC, trigger, pinItem = null, missingNo
 export function openCountryMap({ iso, name, trigger, missingNote = "" }) {
   return openSpec({
     key: `map:country:${iso}`, trigger, missingNote, fig: { hostIsos: [], extra: [] }, hostNames: [], origin: iso, originName: name,
-    source: MAP_SOURCE.mini, figures: { originRole: "" }, plain: true,
+    source: "", figures: { originRole: "" }, plain: true,
   });
 }
 
@@ -113,7 +113,7 @@ function fill(body, spec) {
   pinSlot.querySelector(".pin-btn")?.addEventListener("click", (e) => pin(pinItem, e.currentTarget));
   syncPins(pinSlot);
   const srcEl = dlg.querySelector(".map-dialog__src");
-  srcEl.innerHTML = `${esc(spec.source)} ${bordersNoteHTML()}`;
+  srcEl.innerHTML = `${bordersLineHTML()}${spec.source ? ` ${esc(spec.source)}` : ""}`;
   wireBordersNotes(srcEl);
   dlg.querySelector(".map-dialog__toggle").hidden = !fig.extra.length;
   // a country map has no figures: no number format and no table view

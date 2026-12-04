@@ -6,21 +6,30 @@ export const REPO = "zaptec19/Refugee-Finder-Project";
 // India point of view (Admin 0 countries, 1:10m, release v5.1.2), simplified by pipeline/geo.py into the two files
 // js/geo.js loads (data/web/geo/countries-ind-110m.json and -50m.json).
 const NE_RELEASE = "v5.1.2";
+// the full credit, with the release: the borders popover, the datasets page, tooltips and the source lines of pinned maps
 const BORDERS = `Natural Earth (India point of view, ${NE_RELEASE})`;
+// the words under each map: plain, no release (the "What does this mean?" popover beside it has the full credit)
+const BORDERS_PLAIN = "Natural Earth, drawn as India officially shows them";
 const FIGURES_UNHCR = "UNHCR Refugee Data Finder (2026 release)";
 const ARROWS = "Arrows link origin and host countries; they don't show the route people travelled.";
 export const MAP_SOURCE = {
   release: NE_RELEASE,
   files: { 110: "data/web/geo/countries-ind-110m.json", 50: "data/web/geo/countries-ind-50m.json" },
   figuresUNHCR: FIGURES_UNHCR,
-  /** home globe */
-  home: `Borders: ${BORDERS}. Shading: ${FIGURES_UNHCR}.`,
-  /** mini globes on situation and country pages; the tooltip has the full credit */
-  mini: `Borders: ${BORDERS}`,
+  /** the plain borders line under every map (home globe, mini globes, the big map); borders.js adds "What does this mean?" */
+  bordersLine: `Borders: ${BORDERS_PLAIN}.`,
+  /** the full credit, with the release (popover, tooltips, pinned maps' source lines) */
+  credit: BORDERS,
+  citation: `Natural Earth Admin 0 countries, India point of view (${NE_RELEASE}, public domain), simplified for this site.`,
+  /** home globe: what follows the borders line */
+  home: `Shading: ${FIGURES_UNHCR}.`,
+  /** mini globes on situation and country pages (plain text, for places that can't hold the popover) */
+  mini: `Borders: ${BORDERS_PLAIN}.`,
   miniTitle: `Borders: Natural Earth Admin 0 countries, India point of view (${NE_RELEASE}, public domain), simplified for this site.`,
-  /** the big map pop-out; `figures` is the figures' source (UNHCR, or IDMC for internal displacement) */
-  big: (figures = FIGURES_UNHCR) => `Borders: ${BORDERS}. Figures: ${figures}. ${ARROWS}`,
-  bordersNote: "Borders follow India's official position, using Natural Earth's India point of view. Some borders are disputed and are drawn differently on other countries' maps. Maps are shown only to place the data.",
+  /** the big map: what follows the borders line; `figures` is the figures' source (UNHCR, or IDMC for internal displacement) */
+  big: (figures = FIGURES_UNHCR) => `Figures: ${figures}. ${ARROWS}`,
+  /** the "What does this mean?" popover and the datasets page: three plain sentences */
+  bordersNote: "Borders follow India's official position, for example Jammu and Kashmir and Ladakh as shown on India's maps. Other countries' maps draw some borders differently. Maps are here only to place the data.",
   /** for an area India's map doesn't show separately (Western Sahara, Kosovo); `source` is whose figures they are */
   notSeparate: (name, source = "UNHCR") => `This map follows India's official map, which doesn't show ${name} as a separate area. The figures come from ${source}'s data for ${name}.`,
   /** for a place with no shape of its own and no country to highlight (NO_SHAPE): neutral, nothing highlighted */

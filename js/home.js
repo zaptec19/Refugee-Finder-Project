@@ -1,5 +1,5 @@
 // Home: one question, one search box, a few try-chips and a quiet globe. Nothing else.
-import { initPage, tourAnchor } from "./layout.js";
+import { initPage, tourAnchor, phonePlaceholder } from "./layout.js";
 import { getJSON } from "./data.js";
 import { createGlobe, THRESHOLDS, RAMP } from "./globe.js";
 import { fmt, esc } from "./format.js";
@@ -10,7 +10,7 @@ import { showCountryCard, hideCountryCard } from "./globe-card.js";
 import { showPreview, closePreview, openCountry, previewOpen } from "./globe-preview.js";
 import { reducedMotion } from "./motion.js";
 import { MAP_SOURCE } from "./config.js";
-import { bordersNoteHTML, wireBordersNotes } from "./borders.js";
+import { bordersLineHTML, wireBordersNotes } from "./borders.js";
 
 initPage({ page: "home", dark: true });
 document.body.classList.add("page-home");
@@ -34,6 +34,7 @@ main.innerHTML = `
       ${TRY.map(([t, q]) => `<button class="chip" type="button" data-q="${q}">${t}</button>`).join("")}
     </div>
     <figure class="home__globe">
+      <p class="globe-hint" id="globe-hint" hidden></p>
       <svg id="globe" role="img" aria-label="Globe: countries shaded by the number of people displaced from them. Drag or use the arrow keys to turn it; point at a country to see its main figures, click it for a preview and click it again to open it."></svg>
     </figure>
     <div class="home__foot">
@@ -51,6 +52,7 @@ main.innerHTML = `
     </div>
   </div>`;
 
+phonePlaceholder(document.getElementById("q"), "Search a country, a group, or ask a question");
 const introRan = intro();
 // back from the tour (finished or skipped on the example page): the pill says where the tour lives
 let fromTour = null;
@@ -127,14 +129,31 @@ if (preset) { input.value = preset; presetP.get("exact") === "1" ? searchUI.runE
     w.hidden = false;
   }
   // the caption's first line changes with the year; the second (why the globe starts in 1960) stays
-  cap.innerHTML = `<span class="home__caption-main"></span><span class="home__key" role="note"></span>${why ? `<span class="home__caption-note">From ${years[0]}: UNHCR's figures for ${meta.records_from}–${meta.origin_known_from - 1} don't name the country of origin.</span>` : ""}<span class="home__caption-src map-src">${MAP_SOURCE.home} · ${bordersNoteHTML()}</span>`;
+  cap.innerHTML = `<span class="home__caption-main"></span><span class="home__key" role="note"></span>${why ? `<span class="home__caption-note">From ${years[0]}: UNHCR's figures for ${meta.records_from}–${meta.origin_known_from - 1} don't name the country of origin.</span>` : ""}<span class="home__caption-src map-src">${bordersLineHTML()} · <span class="map-src__more">${esc(MAP_SOURCE.home)}</span></span>`;
   wireBordersNotes(cap);
-  const setCap = (y) => { cap.querySelector(".home__caption-main").innerHTML = `People displaced, by country, ${y}<span class="home__caption-hint"> · click a country for a preview</span>`; };
+  // the hint: a clear line by the globe until a country preview has been opened once this session, then the small
+  // caption hint again ("Tap" on touch screens)
+  const coarse = matchMedia("(pointer: coarse)");
+  const verb = () => (coarse.matches ? "Tap" : "Click");
+  let hintSeen = false;
+  try { hintSeen = sessionStorage.getItem("wv1:hint-seen") === "1"; } catch { /* storage blocked */ }
+  const hint = document.getElementById("globe-hint");
+  const setHint = () => { hint.textContent = `${verb()} a country for details`; hint.hidden = hintSeen; };
+  const setCap = (y) => { cap.querySelector(".home__caption-main").innerHTML = `People displaced, by country, ${y}${hintSeen ? `<span class="home__caption-hint"> · ${verb().toLowerCase()} a country for a preview</span>` : ""}`; };
+  const hintDone = () => {
+    if (hintSeen) return;
+    hintSeen = true;
+    try { sessionStorage.setItem("wv1:hint-seen", "1"); } catch { /* storage blocked */ }
+    hint.hidden = true;
+    setCap(year);
+  };
+  setHint();
+  coarse.addEventListener?.("change", () => { setHint(); setCap(year); });
   setCap(last);
   let year = last;
   const g = await createGlobe(document.getElementById("globe"), {
     values: globe[String(last)],
-    onPick: (f) => { hideCountryCard(true); showPreview(f, () => g.release()); },
+    onPick: (f) => { hideCountryCard(true); showPreview(f, () => g.release()); hintDone(); },
     onOpen: (iso) => openCountry(iso),
     onDismiss: () => closePreview(),
     onHover: (f) => { if (!previewOpen()) showCountryCard(f, year); },
