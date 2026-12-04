@@ -522,6 +522,7 @@ html { scroll-behavior: smooth; }
 .results__group .eyebrow { padding: var(--s-2) var(--s-5) 2px; margin: 0; }
 .results__item { display: flex; justify-content: space-between; gap: var(--s-4); padding: var(--s-2) var(--s-5); color: var(--ink); text-decoration: none; font-size: var(--fs-15); }
 .results__item:hover, .results__item.is-active, .results__quick:hover, .results__quick.is-active { background: var(--accent-soft); }
+.results__sub { display: block; margin-top: 1px; font-size: var(--fs-13); }
 .results__req { display: block; padding: var(--s-3) var(--s-5) var(--s-2); font-size: var(--fs-15); border-top: var(--hair); }
 .results__note { display: flex; gap: 6px; align-items: center; padding: 0 var(--s-5); margin: var(--s-1) 0; }
 .results__empty { padding: var(--s-4) var(--s-5); }
@@ -604,6 +605,12 @@ dialog.export { width: min(520px, calc(100vw - 32px)); }
 .req__pre { white-space: pre-wrap; background: var(--surface-2); padding: var(--s-3); border-radius: var(--r-control); font-size: var(--fs-13); }
 .country-head { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--s-6); margin-bottom: var(--s-6); }
 .country-globe { width: 200px; flex: none; }
+.country-sub { margin: var(--s-2) 0 0; color: var(--muted); font-size: var(--fs-15); max-width: 62ch; }
+.country-key { margin: var(--s-3) 0 0; }
+.country-ratio { margin: var(--s-2) 0 0; padding: var(--s-2) var(--s-3); border-left: 3px solid var(--line-strong); color: var(--ink); max-width: 72ch; }
+.country-none { margin: var(--s-2) 0 0; }
+/* the country page's "Reading the numbers" link lands on Learn's section below the top bar */
+.learn__panel { scroll-margin-top: calc(var(--topbar-h) + 16px); }
 .plain-list { list-style: none; padding: 0; margin: 0; columns: 2; column-gap: var(--s-8); }
 .plain-list li { break-inside: avoid; padding: 4px 0; }
 @media (max-width: 860px) {

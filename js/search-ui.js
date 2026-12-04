@@ -112,7 +112,7 @@ export async function attachSearch(input, { panelParent = input.closest("form") 
     // the place the question names comes first, so Enter and the first option are the same
     const goalHTML = goal && !quickIsGoal && !pair?.fig ? `
       <a class="results__item results__intent" role="option" data-opt data-intent href="${esc(goalHref)}">
-        <span>${esc(goal.title)}</span><span class="small muted">${/country\.html/.test(goalHref) ? "Country" : "Situation"}</span></a>` : "";
+        <span>${esc(goal.title)}${goal.sub ? `<span class="results__sub small muted">${esc(goal.sub)}</span>` : ""}</span><span class="small muted">${/country\.html/.test(goalHref) ? "Country" : "Situation"}</span></a>` : "";
     const changed = it?.changed && (goal || it.corrected !== it.q) ? `
       <p class="results__changed small" data-changed>Showing results for <strong>${esc(goal ? goal.title : it.corrected)}</strong>
         <span aria-hidden="true">·</span> <a href="#" data-exact>Search instead for <q>${esc(q)}</q></a></p>` : "";
@@ -145,7 +145,7 @@ export async function attachSearch(input, { panelParent = input.closest("form") 
     const groupHTML = ["other", "situation", "country", "group"].filter((g) => groups[g]?.length).map((g) => `
       <div class="results__group"><p class="eyebrow">${esc(label(g))}</p>
         ${groups[g].slice(0, g === "situation" || g === "other" ? 5 : 3).map((r) => `<a class="results__item" role="option" data-opt href="${esc(r.href)}">
-          <span>${esc(r.title)}</span><span class="small muted tabular">${r.years ? `${r.years[0]} to ${r.years[1]}` : ""}</span></a>`).join("")}
+          <span>${esc(r.title)}${r.sub ? `<span class="results__sub small muted">${esc(r.sub)}</span>` : ""}</span><span class="small muted tabular">${r.years ? `${r.years[0]} to ${r.years[1]}` : ""}</span></a>`).join("")}
       </div>`).join("");
     const note = engineState() === "loading" ? `<p class="results__note small muted">${icon("info", { size: 14 })} Smart search loading; showing name matches for now.</p>` : "";
     const filt = res.years ? `<p class="results__note small muted">Years in your question: ${res.years[0]} to ${res.years[1]}</p>` : "";

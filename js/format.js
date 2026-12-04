@@ -64,7 +64,7 @@ export function fmtShort(n) {
 
 /** Axis ticks: one unit for the whole axis, chosen from its largest tick (Plot passes every tick as the third
  *  argument). Indian: crore / lakh / thousand; international: B / M / k. "0" stays "0"; at most one decimal.
- *  0, 0.5 lakh, 1 lakh, 1.5 lakh, 2 lakh  ·  0, 50k, 100k, 150k, 200k */
+ *  0, 0.5 lakh, 1 lakh, 1.5 lakh, 2 lakh  ·  0, 50k, 100k, 150k, 200k  ·  0, 500, 1 thousand, 1.5 thousand */
 export function fmtAxis(d, i, ticks) {
   if (isMissing(d)) return "";
   const v = Number(d);
@@ -74,7 +74,8 @@ export function fmtAxis(d, i, ticks) {
     ? [[1e7, " crore"], [1e5, " lakh"], [1e3, " thousand"]]
     : [[1e9, "B"], [1e6, "M"], [1e3, "k"]];
   const u = units.find(([n]) => top >= n);
-  if (!u) return fmt(v, { decimals: Number.isInteger(v) ? 0 : 1 });
+  // below 1,000 a tick is a plain number ("500", never "0.5 thousand" or "0.5k"); lakh, crore and million keep their unit
+  if (!u || (u[0] === 1e3 && Math.abs(v) < 1e3)) return fmt(v, { decimals: Number.isInteger(v) ? 0 : 1 });
   const x = v / u[0];
   const t = Number.isInteger(x) ? String(x) : x.toFixed(1).replace(/\.0$/, "");
   return `${t}${u[1]}`;

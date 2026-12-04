@@ -197,7 +197,7 @@ export async function intent(q, { exact = false, top = null } = {}) {
       result.target = { href: `situation.html?id=${top.id}`, title: top.title, id: top.id };
       changes.push("meaning");
     } else {
-      result.target = { href: `country.html?iso=${c}`, title: `${idx.countries[c]?.name || idx.N[c]?.n || c}: people hosted, people from here` };
+      result.target = { href: `country.html?iso=${c}`, title: `${idx.countries[c]?.name || idx.N[c]?.n || c}`, sub: "Country: people hosted and people from here" };
     }
     if (leftover.length) changes.push("dropped");
     return finish(result, idx);

@@ -57,7 +57,7 @@ main.innerHTML = `<div class="page page--narrow learn">
           <tr><th scope="row">Causes</th><td>conflict</td><td>+ disasters</td></tr>
           <tr><th scope="row">From</th><td class="tabular">1993</td><td class="tabular">2008</td></tr></tbody></table>
       <a class="small" href="#crosswalk">Full crosswalk &rsaquo;</a></section>
-    <section class="card learn__panel" aria-labelledby="h-rn"><h2 id="h-rn">Reading the numbers</h2>
+    <section class="card learn__panel" id="reading-numbers" aria-labelledby="h-rn"><h2 id="h-rn">Reading the numbers</h2>
       <ul class="learn__list">${READING.map((r) => `<li><button type="button" data-show="${r.id}">${esc(r.title)}<span aria-hidden="true">›</span></button></li>`).join("")}</ul></section>
   </div>
   <section class="card learn__detail" id="detail" aria-live="polite"></section>

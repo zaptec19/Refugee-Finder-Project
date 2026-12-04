@@ -240,7 +240,7 @@ export async function search(q) {
   const cRes = idx.cs.search(text, { combineWith: "OR" })
     .filter((c) => !STRICT || named.has(c.iso) || related.has(c.iso)).slice(0, 3);
   for (const c of cRes) {
-    items.push({ group: "country", title: `${c.name}: people hosted, people from here`, href: `country.html?iso=${c.iso}`, years: idx.span.get(c.iso) });
+    items.push({ group: "country", title: c.name, sub: "Country: people hosted and people from here", href: `country.html?iso=${c.iso}`, years: idx.span.get(c.iso) });
   }
   // Quick answer: only when the top match clearly beats the next one. With keyword matching only (model still
   // loading) the scores are not comparable, so it waits for the model.
