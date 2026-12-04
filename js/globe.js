@@ -173,8 +173,8 @@ export async function createGlobe(svg, { values, rotate = [-55, -12], onPick, on
   }
   /** Close the pick: the other countries come back, the idle spin may resume later. */
   function release() {
+    if (held) touch();                 // only a real pick resets the idle wait (nothing picked: keep spinning)
     held = false;
-    touch();
     svg.classList.remove("gl-picking");
     svg.querySelectorAll(".gl-c.is-picked").forEach((x) => x.classList.remove("is-picked"));
   }
@@ -226,8 +226,10 @@ export async function createGlobe(svg, { values, rotate = [-55, -12], onPick, on
     proj.rotate([r[0] + step[0], Math.max(-70, Math.min(70, r[1] + step[1])), 0]);
     draw();
   });
-  // coming back to the page (back button): undo the picked state
-  window.addEventListener("pageshow", () => { release(); });
+  // coming back to the page with the back button (restored from the back/forward cache): undo the picked state.
+  // pageshow also fires on every ordinary load; reacting to that held the idle spin for 20 s whenever the globe was
+  // drawn before the event came (fast or cached loads), so the globe looked frozen
+  window.addEventListener("pageshow", (e) => { if (e.persisted) release(); });
   /** The colour legend: countries in one band (0..4, -1 = no data) stay, the rest dim; null restores them. */
   function highlightBand(c) {
     svg.classList.toggle("gl-legend", c !== null && c !== undefined);
