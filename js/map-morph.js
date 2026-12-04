@@ -34,7 +34,7 @@ function bezier(x1, y1, x2, y2) {
 const EASE = bezier(0.2, 0.8, 0.2, 1);          // js/popout.js EASE_OUT
 
 // one stand-in for the whole site (an open and a close of two different panels can hand it on)
-const S = { gen: 0, el: null, mini: null, rect: null, base: 0, raf: 0, flight: null, hidden: null, area: null, fades: [] };
+const S = { gen: 0, cardAnim: null, cardTimer: 0, el: null, mini: null, rect: null, base: 0, raf: 0, flight: null, hidden: null, area: null, fades: [] };
 
 // on screen: works for DOMRects and for plain {left, top, width, height}
 const vis = (r) => !!r && r.width > 0 && r.top + r.height > 0 && r.top < innerHeight && r.left + r.width > 0 && r.left < document.documentElement.clientWidth;
@@ -120,11 +120,55 @@ function fade(el, from, to, ms) {
   return a.finished.catch(() => {});
 }
 
-function hideMini(mini) {
-  if (S.hidden && S.hidden !== mini) S.hidden.classList.remove("is-morph-hidden");
+// ---- the mini map's card (its border, background, caption, legend, borders note and pin button) goes with the map:
+// it fades out as the map takes off (120 ms) and is hidden (visibility, so its space stays; inert and aria-hidden, so it
+// can't be reached) while the map is in the panel. On the way back it fades in over the last 150 ms of the flight,
+// ending as the map lands; only then does it become reachable again. A reversal fades from its current opacity.
+const CARD_OUT_MS = 120;
+const CARD_IN_MS = 150;
+const cardOf = (mini) => mini.closest(".mini-globe") || mini.parentElement;
+const opacityOf = (el) => (el.classList.contains("is-morph-away") ? 0 : +getComputedStyle(el).opacity);
+
+function hideCard(card, ms) {
+  if (!card) return;
+  clearTimeout(S.cardTimer);
+  const from = S.cardAnim || card.classList.contains("is-morph-away") ? opacityOf(card) : 1;
+  S.cardAnim?.cancel();
+  S.cardAnim = null;
+  card.inert = true;
+  card.setAttribute("aria-hidden", "true");
+  if (!ms || from <= 0.01) { card.classList.add("is-morph-away"); return; }
+  const a = card.animate([{ opacity: from }, { opacity: 0 }], { duration: ms * from, easing: "ease-out", fill: "forwards" });
+  S.cardAnim = a;
+  a.finished.then(() => { if (S.cardAnim === a) { card.classList.add("is-morph-away"); a.cancel(); S.cardAnim = null; } }, () => {});
+}
+/** Fade the card back in over `ms` (0: at once); resolves when it is fully back and reachable (or was turned round). */
+async function showCard(card, ms) {
+  if (!card) return;
+  clearTimeout(S.cardTimer);
+  const from = opacityOf(card);
+  S.cardAnim?.cancel();
+  S.cardAnim = null;
+  card.classList.remove("is-morph-away");
+  if (ms && from < 0.99) {
+    const a = card.animate([{ opacity: from }, { opacity: 1 }], { duration: ms * (1 - from), easing: "ease-out", fill: "forwards" });
+    S.cardAnim = a;
+    try { await a.finished; } catch { return; }                // turned round (opened again): it stays hidden
+    if (S.cardAnim !== a) return;
+    a.cancel();
+    S.cardAnim = null;
+  }
+  card.inert = false;
+  card.removeAttribute("aria-hidden");
+}
+
+function hideMini(mini, ms = 0) {
+  if (S.hidden && S.hidden !== mini) { S.hidden.classList.remove("is-morph-hidden"); showCard(cardOf(S.hidden), 0); }
   mini.classList.add("is-morph-hidden");
   S.hidden = mini;
+  hideCard(cardOf(mini), ms);
 }
+/** The map itself is back (the card follows with showCard). */
 function showMini() {
   S.hidden?.classList.remove("is-morph-hidden");
   S.hidden = null;
@@ -149,12 +193,12 @@ export function mapMorph(mini) {
       if (!S.hidden) { const sv = svgOf(); S.home = sv ? { rect: restingRect(mini, sv), y: scrollY } : null; S.openY = null; }
       S.fades.forEach((a) => a.cancel());
       S.fades = [];
-      if (reduced) { drop(); hideMini(mini); return; }
+      if (reduced) { drop(); hideMini(mini, CARD_OUT_MS); return; }
       const svg = svgOf();
       const r = svg?.getBoundingClientRect();
       // already flying (a close turned round): carry on from where it is; else start on the mini map if it's on screen
       if (!S.el && svg && vis(r)) ensure(svg, box(r));
-      hideMini(mini);
+      hideMini(mini, CARD_OUT_MS);
     },
     open(target, panel) {
       if (!target) return Promise.resolve();
@@ -206,31 +250,42 @@ export function mapMorph(mini) {
       const gen = S.gen;
       if (!S.hidden) { drop(); return; }
       const svg = svgOf();
+      const card = cardOf(mini);
       if (reduced || !S.el || !svg) {
         drop();
         showMini();
-        if (reduced && svg) await fade(mini, 0, 1, FADE_MS);
+        await showCard(card, reduced ? CARD_IN_MS : 0);
         return;
       }
       const t0 = mini.style.transform, tr0 = mini.style.transition;
       mini.style.transition = "none"; mini.style.transform = "none";     // its resting place, not a hover lift
       const to = rectOf(svg);
       mini.style.transform = t0; mini.style.transition = tr0;
+      let cardBack;
       if (vis(to)) {
+        // the card fades in over the flight's last 150 ms, so it is fully back as the map lands
+        const cardIn = new Promise((r) => { S.cardTimer = setTimeout(() => r(showCard(card, CARD_IN_MS)), Math.max(0, MORPH_CLOSE_MS - CARD_IN_MS)); });
         await fly(to, MORPH_CLOSE_MS);
+        cardBack = cardIn;
       } else {
         // its place is off screen (the page was scrolled): no flight across the screen, the copy just fades
         stopFlight();
+        cardBack = showCard(card, CARD_IN_MS);
         await fade(S.el, 1, 0, MORPH_CLOSE_MS);
       }
-      if (gen === S.gen) { showMini(); drop(); }      // not turned round on the way (an open in between takes over)
+      if (gen !== S.gen) return;                       // turned round on the way (an open in between takes over)
+      showMini();
+      drop();
+      await cardBack;                                  // reachable again before focus returns to the map button
     },
     release() {
       S.fades.forEach((a) => a.cancel());
       S.fades = [];
       if (S.area) S.area.style.opacity = "";
       drop();
+      const card = S.hidden ? cardOf(S.hidden) : null;
       showMini();
+      showCard(card, 0);
     },
     get busy() { return !!S.flight; },
     /** Going home: if the reader hasn't scrolled since the panel opened, closing puts the page back exactly as it was

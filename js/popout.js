@@ -129,11 +129,14 @@ function settledRect(target, anchor) {
   const ts = document.getAnimations().filter((a) => typeof CSSTransition !== "undefined" && a instanceof CSSTransition && a.playState === "running");
   const saved = ts.map((a) => a.currentTime);
   ts.forEach((a) => { const t = a.effect?.getComputedTiming?.(); if (t) a.currentTime = t.endTime; });
+  // apply the scroll that keeps the reader's place, measure, and put the scroll back (all before the next paint): a
+  // sticky element doesn't move when the page scrolls, so the scroll has to be done, not calculated
+  const y0 = scrollY;
+  holdPlace(anchor);
   const r = target.getBoundingClientRect();
-  const ar = anchor?.el?.isConnected ? anchor.el.getBoundingClientRect() : null;
+  if (scrollY !== y0) window.scrollTo({ top: y0, behavior: "instant" });
   ts.forEach((a, i) => { a.currentTime = saved[i]; });
-  const dy = ar ? ar.top - anchor.top : 0;
-  return { left: r.left, top: r.top - dy, width: r.width, height: r.height };
+  return { left: r.left, top: r.top, width: r.width, height: r.height };
 }
 
 /** Wait for the animations, unless the other direction cuts in: then resolve true at once. */
