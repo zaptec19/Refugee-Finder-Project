@@ -73,7 +73,9 @@ export async function createGlobe(svg, { values, rotate = [-55, -12], onPick, on
   }
   colour(values);
 
-  // slow idle rotation: stops on any interaction, resumes 20 s after the last one (never with reduced motion)
+  // slow idle rotation: stops on any interaction, resumes 20 s after the last one. With the system's reduced-motion
+  // setting it still turns, but four times slower (decided by the user, 4 Dec 2026: Windows often has "Animation
+  // effects" off, which made the globe look broken); every other movement on the site still stops for that setting
   let idleAt = performance.now();
   let flying = false;
   let held = false;           // a country is picked (its preview is open): the globe holds still
@@ -83,9 +85,9 @@ export async function createGlobe(svg, { values, rotate = [-55, -12], onPick, on
     requestAnimationFrame(spin);
     const dt = last ? Math.min(64, t - last) : 16;
     last = t;
-    if (flying || held || reducedMotion() || document.hidden || start || t - idleAt < 20000 && idleAt !== 0) return;
+    if (flying || held || document.hidden || start || t - idleAt < 20000 && idleAt !== 0) return;
     const r = proj.rotate();
-    proj.rotate([r[0] + dt * 0.004, r[1], 0]);        // about 4 degrees a second
+    proj.rotate([r[0] + dt * (reducedMotion() ? 0.001 : 0.004), r[1], 0]);   // about 4 degrees a second (1 with reduced motion)
     draw();
   };
   idleAt = 0;                                          // spin from the start
