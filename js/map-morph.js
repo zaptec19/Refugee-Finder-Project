@@ -34,7 +34,7 @@ function bezier(x1, y1, x2, y2) {
 const EASE = bezier(0.2, 0.8, 0.2, 1);          // js/popout.js EASE_OUT
 
 // one stand-in for the whole site (an open and a close of two different panels can hand it on)
-const S = { gen: 0, cardAnim: null, cardTimer: 0, el: null, mini: null, rect: null, base: 0, raf: 0, flight: null, hidden: null, area: null, fades: [] };
+const S = { gen: 0, cardAnim: null, cardTimer: 0, l0: null, col: null, el: null, mini: null, rect: null, base: 0, raf: 0, flight: null, hidden: null, area: null, fades: [] };
 
 // on screen: works for DOMRects and for plain {left, top, width, height}
 const vis = (r) => !!r && r.width > 0 && r.top + r.height > 0 && r.top < innerHeight && r.left + r.width > 0 && r.left < document.documentElement.clientWidth;
@@ -180,6 +180,94 @@ function drop() {
   S.rect = null;
 }
 
+// ---- the card's space closes up while the map is in the panel (split view only; the phone sheet covers the page).
+// The wrapper is the side block on a situation page (.sit__side) or the card itself on a country page. Where it is:
+//   "rows"  above the brief (narrower pages): its height and vertical margins/padding animate to 0, so the brief glides up
+//   "col"   a side column beside the brief (wide pages): the grid's side track animates to 0, so no empty column is left
+//   "head"  beside the country page's title: its height animates to 0 (its width stays: a narrowing card would make the
+//           title re-wrap mid-animation, and the hidden card's width beside the title is not a visible gap)
+// It only animates when the card took that same space before the panel opened (else the space was never there and it
+// just closes at once), in step with the map's flight (same duration and easing), and only the wrapper (or the grid's
+// track list) is animated. Reduced motion: at once.
+const COLL = "is-morph-collapsed";
+const COLL_COL = "is-morph-col";
+const EASE_CSS = "cubic-bezier(0.2, 0.8, 0.2, 1)";
+const wrapperOf = (card) => card?.closest(".sit__side") || card;
+const modeOf = (w) => (!w.classList.contains("sit__side") ? "head" : getComputedStyle(w).gridColumnStart === "3" ? "col" : "rows");
+function boxOf(w) {
+  const cs = getComputedStyle(w);
+  const r = w.getBoundingClientRect();
+  return { height: `${r.height}px`, width: `${r.width}px`, marginTop: cs.marginTop, marginBottom: cs.marginBottom, paddingTop: cs.paddingTop, paddingBottom: cs.paddingBottom };
+}
+const ZERO = { height: "0px", marginTop: "0px", marginBottom: "0px", paddingTop: "0px", paddingBottom: "0px" };
+const tracks = (sit) => getComputedStyle(sit).gridTemplateColumns;
+/** Stop a running collapse/expand where it is; returns its current keyframe values (null if none ran). */
+function haltSpace() {
+  const c = S.space;
+  if (!c?.anim) return null;
+  const now = c.kind === "grid" ? { gridTemplateColumns: tracks(c.el) } : { ...boxOf(c.el), width: undefined };
+  c.anim.cancel();
+  S.space = null;
+  return now;
+}
+const clean = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined));
+
+function collapseSpace(card, { sheet, reduced, ms }) {
+  const w = wrapperOf(card);
+  if (!w || sheet) return Promise.resolve();
+  const mode = S.col?.mode || modeOf(w);
+  const from = haltSpace();
+  const was = S.l0;
+  S.col = { w, mode };
+  const done = () => { w.classList.add(COLL); if (mode === "col") w.classList.add(COLL_COL); };
+  const same = was && (mode === "head" || was.mode === mode);
+  if (reduced || !ms || (!from && !same)) { done(); return Promise.resolve(); }
+  let anim;
+  if (mode === "col") {
+    const sit = w.parentElement;
+    const a = from?.gridTemplateColumns || tracks(sit);
+    done();
+    const b = tracks(sit);
+    anim = sit.animate([{ gridTemplateColumns: a }, { gridTemplateColumns: b }], { duration: ms, easing: EASE_CSS });
+    S.space = { el: sit, anim, kind: "grid", mode };
+  } else {
+    const f = from || { ...was.box, width: undefined };
+    done();
+    const to = ZERO;
+    anim = w.animate([{ ...clean(f), overflow: "hidden" }, { ...to, overflow: "hidden" }], { duration: ms, easing: EASE_CSS });
+    S.space = { el: w, anim, kind: "box", mode };
+  }
+  return anim.finished.then(() => { if (S.space?.anim === anim) S.space = null; }, () => {});
+}
+
+/** The card's space opens again. `measure()` reads the landing place with the space fully open (called while it is). */
+function expandSpace({ reduced, ms, measure }) {
+  const c = S.col;
+  if (!c) return measure();
+  const { w, mode } = c;
+  const from = haltSpace();
+  const collapsedTracks = mode === "col" ? tracks(w.parentElement) : null;
+  w.classList.remove(COLL, COLL_COL);
+  S.col = null;
+  const to = measure();                                 // the closed layout, card at full size (before any frame is drawn)
+  const mode2 = modeOf(w);
+  if (reduced || !ms || mode2 !== mode) return to;     // a different place now (e.g. back in the side column): no glide
+  if (mode === "col") {
+    const sit = w.parentElement;
+    const a = from?.gridTemplateColumns || collapsedTracks;
+    const b = tracks(sit);
+    if (a !== b) S.space = { el: sit, kind: "grid", mode, anim: sit.animate([{ gridTemplateColumns: a }, { gridTemplateColumns: b }], { duration: ms, easing: EASE_CSS }) };
+  } else {
+    const full = boxOf(w);
+    const f = from || ZERO;
+    const t = { ...full, width: undefined };
+    S.space = { el: w, kind: "box", mode, anim: w.animate([{ ...clean(f), overflow: "hidden" }, { ...clean(t), overflow: "hidden" }], { duration: ms, easing: EASE_CSS }) };
+  }
+  const anim = S.space?.anim;
+  anim?.finished.then(() => { if (S.space?.anim === anim) S.space = null; }, () => {});
+  return to;
+}
+
 /** The controller for one mini map: `mini` is the element that holds its svg (the button, or the figure). */
 export function mapMorph(mini) {
   const svgOf = () => mini.querySelector("svg");
@@ -190,7 +278,13 @@ export function mapMorph(mini) {
       reduced = reducedMotion();
       S.gen++;
       S.mini = mini;
-      if (!S.hidden) { const sv = svgOf(); S.home = sv ? { rect: restingRect(mini, sv), y: scrollY } : null; S.openY = null; }
+      if (!S.hidden) {
+        const sv = svgOf();
+        S.home = sv ? { rect: restingRect(mini, sv), y: scrollY } : null;
+        S.openY = null;
+        const w = wrapperOf(cardOf(mini));
+        S.l0 = w && !S.col ? { mode: modeOf(w), box: boxOf(w) } : S.l0;
+      }
       S.fades.forEach((a) => a.cancel());
       S.fades = [];
       if (reduced) { drop(); hideMini(mini, CARD_OUT_MS); return; }
@@ -199,6 +293,16 @@ export function mapMorph(mini) {
       // already flying (a close turned round): carry on from where it is; else start on the mini map if it's on screen
       if (!S.el && svg && vis(r)) ensure(svg, box(r));
       hideMini(mini, CARD_OUT_MS);
+    },
+    /** After the page has re-flowed for the panel: close up the card's space (split view only). */
+    collapse({ sheet = false } = {}) {
+      return collapseSpace(cardOf(mini), { sheet, reduced, ms: MORPH_OPEN_MS });
+    },
+    /** Is the card above what the reader can see (so its space changing must not move the text they are reading)? */
+    cardAbove() {
+      const w = wrapperOf(cardOf(mini));
+      const top = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--topbar-h")) || 56;
+      return !!w && w.getBoundingClientRect().bottom <= top + 1;
     },
     open(target, panel) {
       if (!target) return Promise.resolve();
@@ -252,15 +356,20 @@ export function mapMorph(mini) {
       const svg = svgOf();
       const card = cardOf(mini);
       if (reduced || !S.el || !svg) {
+        expandSpace({ reduced: true, ms: 0, measure: () => null });
         drop();
         showMini();
         await showCard(card, reduced ? CARD_IN_MS : 0);
         return;
       }
-      const t0 = mini.style.transform, tr0 = mini.style.transition;
-      mini.style.transition = "none"; mini.style.transform = "none";     // its resting place, not a hover lift
-      const to = rectOf(svg);
-      mini.style.transform = t0; mini.style.transition = tr0;
+      // the card's space opens again; the landing place is measured with it fully open, before the first frame
+      const to = expandSpace({ reduced, ms: MORPH_CLOSE_MS, measure: () => {
+        const t0 = mini.style.transform, tr0 = mini.style.transition;
+        mini.style.transition = "none"; mini.style.transform = "none";     // its resting place, not a hover lift
+        const r = rectOf(svg);
+        mini.style.transform = t0; mini.style.transition = tr0;
+        return r;
+      } });
       let cardBack;
       if (vis(to)) {
         // the card fades in over the flight's last 150 ms, so it is fully back as the map lands
@@ -284,6 +393,7 @@ export function mapMorph(mini) {
       if (S.area) S.area.style.opacity = "";
       drop();
       const card = S.hidden ? cardOf(S.hidden) : null;
+      expandSpace({ reduced: true, ms: 0, measure: () => null });
       showMini();
       showCard(card, 0);
     },
@@ -298,4 +408,4 @@ export function mapMorph(mini) {
 }
 
 /** Test hook: the stand-in, where it is, and which map is hidden. */
-globalThis.wv1MapMorph = { state: () => ({ standIn: !!S.el, rect: S.rect, flying: !!S.flight, hidden: !!S.hidden, home: S.home, openY: S.openY }) };
+globalThis.wv1MapMorph = { state: () => ({ standIn: !!S.el, rect: S.rect, flying: !!S.flight, hidden: !!S.hidden, home: S.home, openY: S.openY, collapsed: S.col?.mode || null, spaceAnim: !!S.space }) };

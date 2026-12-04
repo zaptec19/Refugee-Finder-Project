@@ -1887,3 +1887,9 @@ html.sp-sheet .map-standin { z-index: 75; }
 .map-standin .mg-flow { animation: none; }
 /* the mini map's whole card while the map is in the side panel (js/map-morph.js): gone, its space kept */
 .is-morph-away { visibility: hidden !important; }
+/* the mini map card's space while the map is in the side panel (js/map-morph.js): closed up, so the brief moves up.
+   No !important: the Web Animations that open and close the space must be able to override these values. */
+:root .sit > .sit__side.is-morph-collapsed, :root .mini-globe.is-morph-collapsed {
+  height: 0; min-height: 0; margin-top: 0; margin-bottom: 0; padding-top: 0; padding-bottom: 0; overflow: hidden; }
+:root .mini-globe.is-morph-collapsed { border-top-width: 0; border-bottom-width: 0; box-shadow: none; }
+.sit:has(> .sit__side.is-morph-collapsed.is-morph-col) { grid-template-columns: var(--rail-w) minmax(0, var(--col-max)) 0px; }

@@ -395,10 +395,11 @@ export const sideKind = () => (isOpen ? top()?.kind : null);
 async function doOpen(entry) {
   document.querySelectorAll(":popover-open:not(.toast-region)").forEach((p) => { try { p.hidePopover(); } catch { /* ignore */ } });
   const reduced = reducedMotion();
-  const anchor = anchorFor(entry.origin);
-  if (anchor) anchor.top = anchor.el.getBoundingClientRect().top;
   // a map that travels into the panel (js/map-morph.js): where it starts, before the page re-flows
   const morph = entry.origin?.morph || null;
+  // its card's space closes up, so hold the text the reader is on only when the card is above it (else it glides up)
+  const anchor = morph && !sheetMode() ? (morph.cardAbove() ? anchorFor(null) : null) : anchorFor(entry.origin);
+  if (anchor) anchor.top = anchor.el.getBoundingClientRect().top;
   morph?.prepare();
   const fromT = el.style.transform;                  // a close that was turned round: slide in from where it got to
   el.hidden = false;
@@ -408,6 +409,7 @@ async function doOpen(entry) {
   el.setAttribute("data-open", "");
   const res = fill(entry);
   mark(entry.origin);
+  const space = morph ? morph.collapse({ sheet: mode === "sheet" }) : null;
   titleEl.focus({ preventScroll: true });
   announce(entry.announce || `${entry.title} opened beside the page`);
   if (reduced) {
@@ -424,6 +426,7 @@ async function doOpen(entry) {
     { duration: morph ? MORPH_OPEN_MS : mode === "sheet" ? OPEN_MS + 40 : OPEN_MS, easing: EASE_OUT });
   const anims = [slide];
   if (flight) anims.push({ finished: flight });
+  if (space) anims.push({ finished: space });
   const flyer = entry.origin?.flyFrom || entry.origin?.el;
   if (res.flyTo && flyer) {
     const a = flyNumber(flyer, res.flyTo);
@@ -460,20 +463,24 @@ async function doClose({ instant = false } = {}) {
   if (!isOpen) return;
   const cur = top();
   const reduced = instant || reducedMotion();
-  let anchor = anchorFor(cur?.origin);
+  const morph = cur?.origin?.morph && !instant ? cur.origin.morph : null;
+  // the card's space opens again: hold the reader's text only when the card is above it
+  let anchor = morph && mode === "split" ? (morph.cardAbove() ? anchorFor(null) : null) : anchorFor(cur?.origin);
   if (anchor) anchor.top = anchor.el.getBoundingClientRect().top;
   const focusTo = cur?.origin?.focusEl || cur?.origin?.el;
   unmark?.();
   unmark = null;
   // a map that travelled in travels back: the stand-in takes the big map's place before the page re-flows
-  const morph = cur?.origin?.morph && !instant ? cur.origin.morph : null;
   // the map goes back to exactly where it was before the panel opened (the page re-flows back with it)
   const home = morph ? morph.home() : null;
   if (home) anchor = { restoreY: home.y };
   const morphing = morph ? morph.closeStart(bodyEl.querySelector("[data-morph-target]")) : false;
   if (cur?.origin?.morph && !morphing) cur.origin.morph.release();
   if (!reduced) {
-    html.classList.add("sp-moving", "sp-anim");
+    // a map going back: the page takes its full width at once (its text re-wraps once, not on every frame of a
+    // narrow-to-wide transition), while the panel slides out over it and the card's space opens in step with the map
+    html.classList.add("sp-moving");
+    if (!morphing) html.classList.add("sp-anim");
     const ms = morphing ? MORPH_CLOSE_MS : CLOSE_MS;
     const out = el.animate([{ transform: el.style.transform || getComputedStyle(el).transform.replace(/^none$/, "") || "none" }, { transform: mode === "sheet" ? "translateY(100%)" : "translateX(100%)" }],
       { duration: ms, easing: EASE_IN, fill: "forwards" });
