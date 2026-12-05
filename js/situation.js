@@ -9,7 +9,7 @@ import { arriveMorph } from "./morph.js";
 import { icon, pinButton } from "./icons.js";
 import { renderMiniGlobe } from "./minimap.js";
 import { figuresFor } from "./map-figures.js";
-import { chartBlock, Plot, base, C, MEASURE_COLOR, yearAt, MARGIN, inkOf, isolatedMarks } from "./charts.js";
+import { chartBlock, Plot, base, C, MEASURE_COLOR, yearAt, MARGIN, inkOf, isolatedMarks, gapped } from "./charts.js";
 import { openPopover, openPanel, bindGlossary } from "./popouts.js";
 import { openSide } from "./popout.js";
 import { ageSexBlock } from "./agesex.js";
@@ -371,8 +371,8 @@ function overTime(el) {
   const host = document.createElement("div");
   el.append(host);
   chartBlock(host, {
-    id: `${S.id}-over-time`, filename: `${S.id}_over_time`, title,
-    summary: `${plainTitle(S.headlines?.over_time || S.title)}. Line chart of ${lines.map((l) => l.label).join(" and ")}, ${domain[0]} to ${domain[1]}.`,
+    id: `${S.id}-over-time`, filename: `${S.id}_over_time`, title, titleNote: S.headlines?.over_time?.gap_note,
+    summary: `${plainTitle(S.headlines?.over_time || S.title)}.${S.headlines?.over_time?.gap_note ? ` ${S.headlines.over_time.gap_note}` : ""} Line chart of ${lines.map((l) => l.label).join(" and ")}, ${domain[0]} to ${domain[1]}.`,
     source: sourceLine(lines.flatMap((l) => l.pts.map((p) => p.source_id)), conflictYears.length ? "Conflict years: UCDP/PRIO Armed Conflict Dataset v26.1" : ""),
     pin: { key: `chart:${S.id}:over_time` },
     draw: (w) => {
@@ -384,8 +384,8 @@ function overTime(el) {
         // each event's year: a faint dotted line through the chart, down to its marker under the axis
         ...evs.map((e) => Plot.ruleX([e.y], { stroke: "var(--line-strong)", strokeOpacity: 0.5, strokeDasharray: "2,3", insetBottom: -MARGIN.bottom, className: `ev-rule-${e.i}` })),
         Plot.ruleY([0], { stroke: "var(--line-strong)" }),
-        ...(single ? [Plot.areaY(all, { x: "year", y: "value", fill: lines[0].color, fillOpacity: 0.14, curve: "linear" })] : []),
-        ...lines.map((l) => Plot.lineY(l.pts, { x: "year", y: "value", stroke: l.color, strokeWidth: 2, strokeDasharray: l.dash || null })),
+        ...(single ? [Plot.areaY(gapped(lines[0].pts), { x: "year", y1: 0, y2: "value", fill: lines[0].color, fillOpacity: 0.14, curve: "linear" })] : []),
+        ...lines.map((l) => Plot.lineY(gapped(l.pts), { x: "year", y: "value", stroke: l.color, strokeWidth: 2, strokeDasharray: l.dash || null })),
         ...isolatedMarks(lines),                // a one-year series (or a lone year) shows as a labelled dot
         ...lines.map((l) => Plot.text([l.pts[l.pts.length - 1]], { x: "year", y: "value", text: () => l.label, dx: 8, textAnchor: "start", fill: inkOf(l.color), fontWeight: 500, lineWidth: w < 520 ? 6 : 16, className: "end-label" })),
         Plot.ruleX(all, Plot.pointerX({ x: "year", className: "crosshair" })),
@@ -690,9 +690,9 @@ function wherePeople(el) {
     draw: (w) => Plot.plot({ ...base(w, 280), y: { label: null, domain: [0, 100], ticks: [0, 50, 100], tickFormat: (d) => `${d}%` },
       x: { ...base(w).x, domain: [sh[0].year, last.year] },
       marks: [
-        Plot.areaY(sh, { x: "year", y1: "pct", y2: 100, fill: "var(--surface-2)" }),
-        Plot.areaY(sh, { x: "year", y: "pct", fill: C.refFill }),
-        Plot.lineY(sh, { x: "year", y: "pct", stroke: C.refugees, strokeWidth: 2 }),
+        Plot.areaY(gapped(sh, "pct"), { x: "year", y1: "pct", y2: 100, fill: "var(--surface-2)" }),
+        Plot.areaY(gapped(sh, "pct"), { x: "year", y1: 0, y2: "pct", fill: C.refFill }),
+        Plot.lineY(gapped(sh, "pct"), { x: "year", y: "pct", stroke: C.refugees, strokeWidth: 2 }),
         Plot.ruleY([50], { stroke: "var(--muted)", strokeDasharray: "5,4", strokeOpacity: 0.7 }),
         Plot.dot(labelled, { x: "year", y: "pct", r: 4, fill: C.refugees }),
         ...labelled.map((d) => Plot.text([d], { x: "year", y: "pct", text: (q) => `${fmt(q.pct, { decimals: 1 })}%`, dy: -12,
@@ -736,7 +736,7 @@ function insideOutside(el) {
       const all = lines.flatMap((l) => l.pts.map((p) => ({ ...p, line: l.label, key: l.key })));
       return Plot.plot({ ...base(w, 280), marginRight: w < 520 ? 70 : 150,
         marks: [Plot.ruleY([0], { stroke: "var(--line-strong)" }),
-          ...lines.map((l) => Plot.lineY(l.pts, { x: "year", y: "value", stroke: l.color, strokeWidth: 2, strokeDasharray: l.dash || null })),
+          ...lines.map((l) => Plot.lineY(gapped(l.pts), { x: "year", y: "value", stroke: l.color, strokeWidth: 2, strokeDasharray: l.dash || null })),
           ...isolatedMarks(lines),                // a one-year series (or a lone year) shows as a labelled dot
           ...lines.map((l) => Plot.text([l.pts[l.pts.length - 1]], { x: "year", y: "value", text: () => l.label, dx: 8, textAnchor: "start", fill: inkOf(l.color), fontWeight: 500, lineWidth: w < 520 ? 6 : 12, className: "end-label" })),
           Plot.ruleX(all, Plot.pointerX({ x: "year", className: "crosshair" })),
@@ -1013,7 +1013,12 @@ function wirePins(root) {
   }));
   root.querySelectorAll('.chart [data-pin-key^="chart:"]').forEach((b) => b.addEventListener("click", () => {
     const fig = b.closest("figure");
-    const title = fig.querySelector(".chart__title").textContent.trim();
+    // the title as read: no screen-reader-only words from the number links; a note under it joins as its own sentence
+    const cap = fig.querySelector(".chart__title").cloneNode(true);
+    cap.querySelectorAll(".sr-only").forEach((x) => x.remove());
+    const note = cap.querySelector(".chart__title-note");
+    note?.remove();
+    const title = `${cap.textContent.trim()}${note ? `. ${note.textContent.trim()}` : ""}`;
     const ids = S.datasets.filter((d) => fig.querySelector(".chart__src").textContent.includes(SRC[d]?.organisation?.split(" (")[0] || "~"));
     pin({ kind: "chart", key: b.dataset.pinKey, label: title, chart_id: fig.id, place: place(), year: S.years?.[1],
       source_short: [...new Set(ids.map((d) => SRC[d].short))].join(", "), csl: SRC[ids[0]]?.csl, csls: ids.map((d) => SRC[d].csl),

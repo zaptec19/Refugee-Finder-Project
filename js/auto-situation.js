@@ -57,40 +57,103 @@ function peak(s) {
 }
 
 // Same rule as build_web.py over_time_headline: first year, a turning point (peak or low) if the series turns, latest year.
-// A big dip the title would skip is named too: build_web.py dip_headline() (at most half the highest value since the
-// previous named point, a drop and a rise afterwards of at least 10% of the series' highest value; at most 4 points).
+// The big dips and peaks the title would skip are named too (build_web.py turns_headline / _turn_candidates), and a run
+// of 5 or more years with no figure between two named points gets a note (gap_note).
+const DIP_SHARE = 0.5, PEAK_RATIO = 1.5, MOVE_SHARE = 0.1, MAX_POINTS = 5, TITLE_MAX = 160, GAP_YEARS = 5;
+
+function gapNote(s, years) {
+  const have = new Set(s.map((p) => p.year));
+  const runs = [];
+  for (let k = 0; k + 1 < years.length; k++) {
+    const b = years[k + 1];
+    let y = years[k] + 1;
+    while (y < b) {
+      if (have.has(y)) { y++; continue; }
+      let z = y;
+      while (z + 1 < b && !have.has(z + 1)) z++;
+      if (z - y + 1 >= GAP_YEARS) runs.push(`${y}–${z}`);
+      y = z + 1;
+    }
+  }
+  if (!runs.length) return null;
+  return `No figures for ${runs.length === 1 ? runs[0] : `${runs.slice(0, -1).join(", ")} or ${runs[runs.length - 1]}`}.`;
+}
+
+function turnCandidates(t, named, top) {
+  const v = (i) => t[i].value;
+  const out = [];
+  for (let k = 0; k + 1 < named.length; k++) {
+    const a = named[k], b = named[k + 1];
+    const inner = [];
+    for (let i = a + 1; i < b; i++) if (v(i) > 0) inner.push(i);
+    if (!inner.length) continue;
+    let d = inner[0], p = inner[0];
+    for (const i of inner) { if (v(i) < v(d)) d = i; if (v(i) > v(p)) p = i; }
+    let hi = a;
+    for (let i = a; i < d; i++) if (v(i) > v(hi)) hi = i;
+    if (v(d) <= DIP_SHARE * v(hi) && v(hi) - v(d) >= MOVE_SHARE * top && v(b) - v(d) >= MOVE_SHARE * top) {
+      out.push([[d, ...(hi !== a && v(hi) - v(a) >= MOVE_SHARE * top ? [hi] : [])], v(hi) - v(d)]);
+    }
+    let lo = -1;
+    for (let i = a; i < p; i++) if (v(i) > 0 && (lo < 0 || v(i) < v(lo))) lo = i;
+    if (lo < 0) lo = a;
+    if (v(p) >= PEAK_RATIO * v(lo) && v(p) - v(lo) >= MOVE_SHARE * top && v(p) - v(b) >= MOVE_SHARE * top) {
+      out.push([[p, ...(lo !== a && v(a) - v(lo) >= MOVE_SHARE * top ? [lo] : [])], v(p) - v(lo)]);
+    }
+  }
+  return out;
+}
+
+function chain(subject, pts) {
+  const leg = (x, y) => (y.value > x.value ? "rose" : y.value < x.value ? "fell" : "was back at");
+  let text = `${subject} ${leg(pts[0], pts[1])} from {n0} (${pts[0].year}) to {n1} (${pts[1].year})`;
+  for (let k = 2; k < pts.length; k++) {
+    const lg = leg(pts[k - 1], pts[k]);
+    text += `, ${k === pts.length - 1 ? "then " : ""}${lg}${lg.endsWith("at") ? "" : " to"} {n${k}} (${pts[k].year})`;
+  }
+  return text;
+}
+
 function overTimeHeadline(subject, s) {
-  const base = overTimeBase(subject, s);
+  const h = turnsHeadline(subject, s, overTimeBase(subject, s));
+  if (h) { const note = gapNote(s, h.years); if (note) h.gap_note = note; }
+  return h;
+}
+
+function turnsHeadline(subject, s, base) {
   if (!base) return base;
   const lead = s.findIndex((p) => p.value > 0);
   const t = lead > 0 ? s.slice(lead) : s;
   const top = Math.max(...t.map((p) => p.value));
-  const named = base.text.startsWith(`${subject} stayed`) ? [0, t.length - 1] : t.map((p, i) => (base.years.includes(p.year) ? i : -1)).filter((i) => i >= 0);
-  if (named.length >= 4 || !top) return base;
-  let best = null;
-  for (let k = 0; k + 1 < named.length; k++) {
-    const a = named[k], b = named[k + 1];
-    if (b - a < 2) continue;
-    let d = a + 1;
-    for (let i = a + 1; i < b; i++) if (t[i].value < t[d].value) d = i;
-    const prior = Math.max(...t.slice(a, d).map((p) => p.value));
-    const dv = t[d].value;
-    if (dv <= 0.5 * prior && prior - dv >= 0.1 * top && t[b].value - dv >= 0.1 * top) {
-      // a big rise before the dip is named too (its high), so "fell from a to the dip" never hides it
-      let hi = a;
-      for (let i = a; i < d; i++) if (t[i].value > t[hi].value) hi = i;
-      const add = [d, ...(hi !== a && t[hi].value - t[a].value >= 0.1 * top ? [hi] : [])];
-      if (named.length + add.length <= 4 && (!best || prior - dv > best[1])) best = [add, prior - dv];
+  let named = base.text.startsWith(`${subject} stayed`) ? [0, t.length - 1] : t.map((p, i) => (base.years.includes(p.year) ? i : -1)).filter((i) => i >= 0);
+  if (!top) return base;
+  const added = [];
+  while (named.length < MAX_POINTS) {
+    let best = null;
+    for (const [add] of turnCandidates(t, named, top).sort((x, y) => y[1] - x[1])) {
+      if (named.length + add.length > MAX_POINTS) continue;
+      const pts = [...named, ...add].sort((x, y) => x - y).map((i) => t[i]);
+      const filled = pts.reduce((x, p, k) => x.replace(`{n${k}}`, p.value.toLocaleString("en-US")), chain(subject, pts));
+      if (filled.length > TITLE_MAX) continue;      // too long: this move is dropped, a smaller one may still fit
+      best = add;
+      break;
     }
+    if (!best) break;
+    named = [...named, ...best].sort((x, y) => x - y);
+    added.push(...best);
   }
-  if (!best) return base;
-  const pts = [...named, ...best[0]].sort((x, y) => x - y).map((i) => t[i]);
-  const leg = (x, y) => (y.value > x.value ? "rose" : y.value < x.value ? "fell" : "was back at");
-  let text = `${subject} ${leg(pts[0], pts[1])} from {n0} (${pts[0].year}) to {n1} (${pts[1].year})`;
-  for (let k = 2; k < pts.length; k++) { const lg = leg(pts[k - 1], pts[k]); text += `, then ${lg}${lg.endsWith("at") ? "" : " to"} {n${k}} (${pts[k].year})`; }
-  const filled = pts.reduce((x, p, k) => x.replace(`{n${k}}`, p.value.toLocaleString("en-US")), text);
-  if (filled.length > 160) return base;      // too long with the dip: keep the plain title
-  return { text, nums: pts.map((p) => p.value), years: pts.map((p) => p.year), dip: t[best[0][0]].year };
+  if (!added.length) return base;
+  const pts = named.map((i) => t[i]);
+  const out = { text: chain(subject, pts), nums: pts.map((p) => p.value), years: pts.map((p) => p.year) };
+  const dips = [], peaks = [];
+  for (const i of added) {
+    const k = named.indexOf(i);
+    (t[i].value > t[named[k - 1]].value && t[i].value > t[named[k + 1]].value ? peaks : dips).push(t[i].year);
+  }
+  dips.sort((x, y) => x - y); peaks.sort((x, y) => x - y);
+  if (dips.length) out.dip = dips.length > 1 ? dips : dips[0];
+  if (peaks.length) out.peak = peaks.length > 1 ? peaks : peaks[0];
+  return out;
 }
 
 function overTimeBase(subject, s) {
@@ -126,6 +189,7 @@ function overTimeBase(subject, s) {
   }
   const lo = Math.min(...s.map((p) => p.value));
   const hi = Math.max(...s.map((p) => p.value));
+  if (lo === hi) return { text: `${subject} stayed at {n0} from ${first.year} to ${last.year}`, nums: [lo], years: [first.year, last.year] };
   return { text: `${subject} stayed between {n0} and {n1} from ${first.year} to ${last.year}`, nums: [lo, hi], years: [first.year, last.year] };
 }
 

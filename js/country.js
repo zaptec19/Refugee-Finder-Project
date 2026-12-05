@@ -7,7 +7,7 @@ import { MAP_SOURCE, NOT_SEPARATE, PART_OF, NO_SHAPE } from "./config.js";
 import { initPage, setTopic } from "./layout.js";
 import { getJSON, glossary as loadGlossary, measures as loadMeasures } from "./data.js";
 import { esc, numHTML, applyNumbers, fmt, fillTemplate } from "./format.js";
-import { chartBlock, Plot, base, C, inkOf, isolatedMarks } from "./charts.js";
+import { chartBlock, Plot, base, C, inkOf, isolatedMarks, gapped } from "./charts.js";
 import { renderMiniGlobe } from "./minimap.js";
 import { openTerm, bindGlossary } from "./popouts.js";
 import { ageSexBlock } from "./agesex.js";
@@ -157,7 +157,7 @@ try {
       summary: `${full}. Lines for ${ls.map((l) => LABEL[l.k] || l.k).join(", ")}.`,
       note: "Each line is a separate count, made at the end of each year; lines are never added together. A series with a single year shows as a dot.",
       draw: (w) => Plot.plot({ ...base(w, 260), marginRight: w < 520 ? 70 : 170, marks: [Plot.ruleY([0], { stroke: "var(--line-strong)" }),
-        ...ls.map((l) => Plot.lineY(l.pts, { x: "year", y: "value", stroke: l.color, strokeWidth: 2, strokeDasharray: l.k === "idps_unhcr" ? "4,3" : null })),
+        ...ls.map((l) => Plot.lineY(gapped(l.pts), { x: "year", y: "value", stroke: l.color, strokeWidth: 2, strokeDasharray: l.k === "idps_unhcr" ? "4,3" : null })),
         ...isolatedMarks(ls),
         ...ls.map((l) => Plot.text([l.pts[l.pts.length - 1]], { x: "year", y: "value", text: () => (w < 520 && SHORT[l.k]) || LABEL[l.k] || l.k, dx: 8, textAnchor: "start", fill: inkOf(l.color), fontWeight: 500, lineWidth: w < 520 ? 6 : 14, className: "end-label" })),
         Plot.tip(ls.flatMap((l) => l.pts.map((p) => ({ ...p, k: l.k }))), Plot.pointer({ x: "year", y: "value", title: (d) => `${LABEL[d.k]}, ${d.year}\n${fmt(d.value)}` }))] }),

@@ -6,7 +6,7 @@
 //   ageSexBlock(host, D, { id, group, missing, requestHref, onTrace(point, origin) })
 //   D: the page's "demographics" object (null: UNHCR has no age or sex figures for this group)
 import { esc, fmt, fmtPct, numHTML, pctHTML, fillTemplate, applyNumbers } from "./format.js";
-import { chartBlock, Plot, base } from "./charts.js";
+import { chartBlock, Plot, base, gapped } from "./charts.js";
 
 const AGES = [["demo_age_0_4", "0–4"], ["demo_age_5_11", "5–11"], ["demo_age_12_17", "12–17"], ["demo_age_18_59", "18–59"], ["demo_age_60", "60 and over"]];
 const SOURCE = "Source: UNHCR Refugee Data Finder, demographics (2026 release). Counted at the end of the year.";
@@ -110,7 +110,7 @@ export function ageSexBlock(host, D, { id = "age-sex", group = "this group", mis
       draw: (w) => Plot.plot({ ...base(w, 200), y: { label: null, domain: [0, 100], ticks: [0, 50, 100], tickFormat: (d) => `${d}%`, grid: true },
         color: { domain: ["Sex recorded", "Age recorded"], range: ["var(--c-refugees)", "var(--as-3)"] },
         marks: [Plot.ruleY([0], { stroke: "var(--line-strong)" }),
-          Plot.lineY(pts, { x: "year", y: "v", stroke: "k", strokeWidth: 2 }),
+          Plot.lineY([...new Set(pts.map((p) => p.k))].flatMap((k) => gapped(pts.filter((p) => p.k === k), "v").map((p) => ({ k, ...p }))), { x: "year", y: "v", stroke: "k", strokeWidth: 2 }),
           Plot.text(pts.filter((p) => p.year === ser[ser.length - 1][0]), { x: "year", y: "v", text: "k", dx: 8, textAnchor: "start", fill: "k", lineWidth: w < 520 ? 5 : 16, className: "end-label" }),
           Plot.tip(pts, Plot.pointerX({ x: "year", y: "v", title: (p) => `${p.k}, ${p.year}: ${fmtPct(p.v)}` }))] }),
       table: { columns: [{ key: "year", label: "Year", type: "year" }, { key: "total", label: cap(words(D)), type: "num" },

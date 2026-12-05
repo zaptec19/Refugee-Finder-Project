@@ -53,6 +53,19 @@ export function isolatedMarks(lines) {
   ];
 }
 
+/** A line never crosses missing years: a null point goes in after every year whose next figure is more than a year
+ *  later, so Plot breaks the line there. Missing is not zero, so nothing is drawn for those years. An area needs
+ *  explicit y1/y2 (areaY with y stacks, and the stack reads a null as 0). */
+export function gapped(pts, key = "value") {
+  const out = [];
+  pts.forEach((p, i) => {
+    out.push(p);
+    const n = pts[i + 1];
+    if (n && n.year > p.year + 1) out.push({ year: p.year + 1, [key]: null, gap: true });
+  });
+  return out;
+}
+
 let seq = 0;
 const blocks = new Set();
 let watching = false;
@@ -69,6 +82,7 @@ function watch() {
  * @param {HTMLElement} host
  * @param {object} spec
  *   id, title (html), summary (screen-reader text), source (html), note (html, optional)
+ *   titleNote (text, optional): a short line right under the title, e.g. "No figures for 1979–1990."
  *   fullTitle (text, optional): the exact title when the shown one is shortened; shown in the Data view and
  *     written as a "Chart" column in the CSV
  *   draw(width) -> Element                       the chart
@@ -82,7 +96,7 @@ export function chartBlock(host, spec) {
   const id = spec.id || `chart-${++seq}`;
   host.innerHTML = `
     <figure class="chart" id="${id}"${spec.fullTitle ? ` data-full-title="${esc(spec.fullTitle)}"` : ""}>
-      <figcaption class="chart__title">${spec.title}</figcaption>
+      <figcaption class="chart__title">${spec.title}${spec.titleNote ? `<span class="chart__title-note">${esc(spec.titleNote)}</span>` : ""}</figcaption>
       <div class="chart__tools">
         <div class="seg seg--text" role="group" aria-label="Show as">
           <button type="button" data-view="chart" aria-pressed="true">${icon("chart", { size: 14 })} Chart</button>
