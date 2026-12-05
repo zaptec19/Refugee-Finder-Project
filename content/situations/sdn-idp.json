@@ -40,7 +40,7 @@
     {
       "kind": "method",
       "text": "New displacements count movements",
-      "detail": "IDMC's new displacements count each forced move, so one person displaced twice counts twice. Compare them with year-end totals with care."
+      "detail": "IDMC's new displacements count each forced move, so one person displaced twice counts twice. Compare them with counts at the end of the year with care."
     },
     {
       "kind": "pattern",
@@ -88,8 +88,8 @@
       },
       {
         "label": "Coverage",
-        "unhcr-pop-2026": "Year-end total (31 December)",
-        "idmc-conflict-2026": "Year-end total (31 December)"
+        "unhcr-pop-2026": "Counted at the end of the year (31 December)",
+        "idmc-conflict-2026": "Counted at the end of the year (31 December)"
       },
       {
         "label": "How to read them",

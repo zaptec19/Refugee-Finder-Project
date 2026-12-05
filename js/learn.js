@@ -17,8 +17,8 @@ const READING = [
     "UNHCR mostly publishes stocks. IDMC publishes both: people living in displacement at year end (stock) and new displacements during the year (flow).",
     "A stock can stay level while many people arrive and many leave: the flows in and out cancel out. Never put a stock and a flow on one axis without saying so.",
   ] },
-  { id: "year-end", title: "Year-end totals", body: [
-    "Most UNHCR figures are counts at 31 December. People who fled and returned within the same year may never appear in a year-end figure.",
+  { id: "year-end", title: "Counts at the end of the year", body: [
+    "Most UNHCR figures are counts at 31 December. People who fled and returned within the same year may never appear in a count at the end of the year.",
     "To see movement during a year, look at flows: returns, new asylum applications, or IDMC's new displacements.",
   ] },
   { id: "estimates", title: "Estimates and repeats", body: [
@@ -53,7 +53,7 @@ main.innerHTML = `<div class="page page--narrow learn">
       <a class="small" href="#glossary">Full glossary &rsaquo;</a></section>
     <section class="card learn__panel" aria-labelledby="h-cw"><h2 id="h-cw">How sources define it</h2>
       <table class="table table--compact"><thead><tr><th scope="col"></th><th scope="col">UNHCR</th><th scope="col">IDMC</th></tr></thead>
-        <tbody><tr><th scope="row">IDP</th><td>of concern</td><td>all</td></tr>
+        <tbody><tr><th scope="row">IDPs counted</th><td>those it protects or assists</td><td>everyone</td></tr>
           <tr><th scope="row">Causes</th><td>conflict</td><td>+ disasters</td></tr>
           <tr><th scope="row">From</th><td class="tabular">1993</td><td class="tabular">2008</td></tr></tbody></table>
       <a class="small" href="#crosswalk">Full crosswalk &rsaquo;</a></section>

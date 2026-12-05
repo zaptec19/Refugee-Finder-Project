@@ -21,7 +21,7 @@
    "source_ids": ["unhcr-pop-2026"]},
   {"id": "returnee", "term": "Returnee", "measure_ids": ["returned_refugees", "returned_idps"],
    "plain": "A refugee or IDP who went back home during the year.",
-   "how_sources_differ": "UNHCR counts returns during the calendar year (a yearly count, not a year-end total). Operational return figures from other agencies can be wider, for example including deportations.",
+   "how_sources_differ": "UNHCR counts returns during the calendar year (a yearly count, not a count at the end of the year). Operational return figures from other agencies can be wider, for example including deportations.",
    "source_ids": ["unhcr-solutions-2026"]},
   {"id": "others_of_concern", "term": "Others of concern", "measure_ids": ["others_of_concern"],
    "plain": "People UNHCR protects or assists who do not fit the other groups.",

@@ -24,7 +24,7 @@ export function figuresFor(S, MEAS, SRC) {
   const ot = last(S.origin_total);
   const main = last(S.series?.[S.main_measure]);
   const originText = () => {
-    if (ot && Number.isFinite(ot.value)) return `${fmt(ot.value)} ${measureWord} from ${S.origin_name} in all host countries, ${ot.year} · ${srcName(ot.source_id)}`;
+    if (ot && Number.isFinite(ot.value)) return `${fmt(ot.value)} ${measureWord} from ${S.origin_name} living in other countries, ${ot.year} · ${srcName(ot.source_id)}`;
     if (S.type === "idp" && main && Number.isFinite(main.value)) return `${fmt(main.value)}: ${MEAS[S.main_measure]?.label || ""}, ${main.year} · ${srcName(main.source_id)}`;
     return "no data";
   };

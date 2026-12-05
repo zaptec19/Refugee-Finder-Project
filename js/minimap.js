@@ -100,9 +100,9 @@ export async function renderMiniGlobe(el, opts) {
     return `<strong>${esc(name)}</strong>${role ? ` · ${esc(role)}` : ""}${figure ? ` · ${esc(figure)}` : ""}`;
   };
   attachTip(el.querySelector("svg"), tip, (iso, name) => {
-    if (iso === base.originDraw) return line(base.originParent ? `${base.originParent} (${originName})` : originName, F.originRole ?? (hosts.length ? "origin" : ""), F.origin, F.originAll ? " in all host countries" : "");
+    if (iso === base.originDraw) return line(base.originParent ? `${base.originParent} (${originName})` : originName, F.originRole ?? (hosts.length ? "where they come from" : ""), F.origin, F.originAll ? " living in other countries" : "");
     const h = base.hostPairs.find((x) => (x.draw || x.iso) === iso);
-    if (h) return line(h.parent ? `${h.parent} (${h.name})` : h.name, "host", F.hosts?.[h.iso], "", !!opts.figures);
+    if (h) return line(h.parent ? `${h.parent} (${h.name})` : h.name, "where they live", F.hosts?.[h.iso], "", !!opts.figures);
     return line(name || iso);
   });
   trimArrows(el, D);
@@ -513,7 +513,7 @@ function largeMap(el, geo, D, base, opts) {
     if (key === xKey) return;
     xKey = key;
     xList.hidden = !state.listed.length;
-    xList.innerHTML = state.listed.length ? `<p class="mgl__xlist-h">Other host countries</p>
+    xList.innerHTML = state.listed.length ? `<p class="mgl__xlist-h">Other countries where they live</p>
       <table class="table table--compact"><thead><tr><th scope="col">Country</th><th scope="col" class="num">${esc(measureWord[0].toUpperCase() + measureWord.slice(1))}</th><th scope="col" class="num">Year</th></tr></thead>
       <tbody>${state.listed.map((x) => `<tr><th scope="row">${esc(x.name)}</th><td class="num tabular">${Number.isFinite(x.value) ? esc(fmt(x.value)) : '<span class="no-data">no data</span>'}</td><td class="num tabular">${esc(String(x.year ?? ""))}</td></tr>`).join("")}</tbody></table>` : "";
   }
@@ -700,9 +700,9 @@ function largeMap(el, geo, D, base, opts) {
 
   // ---- tooltips: any country under the pointer (hover), a tap on touch screens, keyboard focus on the origin and hosts
   function tipLine(iso, name) {
-    if (iso === base.originDraw) return lineFor(base.originParent ? `${base.originParent} (${originName})` : originName, figures.originRole ?? "origin", figures.origin, figures.originAll ? " in all host countries" : "");
+    if (iso === base.originDraw) return lineFor(base.originParent ? `${base.originParent} (${originName})` : originName, figures.originRole ?? "where they come from", figures.origin, figures.originAll ? " living in other countries" : "");
     const h = base.hostPairs.find((x) => (x.draw || x.iso) === iso);
-    if (h) return lineFor(h.parent ? `${h.parent} (${h.name})` : h.name, "host", figures.hosts?.[h.iso], "", true);
+    if (h) return lineFor(h.parent ? `${h.parent} (${h.name})` : h.name, "where they live", figures.hosts?.[h.iso], "", true);
     const x = extraAll.find((e) => e.iso === iso);
     if (x && state.showExtra) return lineFor(x.name, "other host", x, "", true);
     return lineFor(name || iso);

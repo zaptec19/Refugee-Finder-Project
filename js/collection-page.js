@@ -59,12 +59,12 @@ function valueCell(i) {
 
 function tableHTML(list) {
   return `<div class="table-wrap coll-wrap"><table class="table coll">
-    <thead><tr><th scope="col" class="num">Number</th><th scope="col">What it measures</th><th scope="col">Place</th>
+    <thead><tr><th scope="col" class="num">Number</th><th scope="col">What it measures</th><th scope="col">Where they live</th>
       <th scope="col">Year</th><th scope="col">Source</th><th scope="col">My note</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
     <tbody>${list.map((i, n) => `<tr data-key="${esc(i.key)}">
       <td class="num coll__num" data-label="Number">${valueCell(i)}</td>
       <td data-label="What it measures">${(i.kind === "chart" || i.kind === "map") && i.url ? `<a href="${esc(i.url)}">${esc(i.label)}</a>` : i.kind === "note" ? "" : esc(i.what || i.label)}</td>
-      <td data-label="Place">${esc(i.place || "")}</td>
+      <td data-label="Where they live">${esc(i.place || "")}</td>
       <td class="tabular" data-label="Year">${esc(i.year ?? "")}</td>
       <td data-label="Source">${esc(i.source_label || i.source_short || "")}</td>
       <td data-label="My note"><label class="sr-only" for="note-${n}">Note for ${esc(i.label || "this item")}</label>

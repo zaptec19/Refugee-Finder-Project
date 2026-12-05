@@ -122,7 +122,7 @@ export async function attachSearch(input, { panelParent = input.closest("form") 
       <a class="results__quick" href="${esc(goalHref)}" role="option" data-opt data-intent>
         <span class="eyebrow">Quick answer</span>
         <span class="results__qa"><span>${esc(pair.fig.title)}, ${pair.fig.year}:</span> <strong class="num">${numHTML(pair.fig.value)}</strong></span>
-        <span class="small muted">${esc(pm?.label || "")}${pm?.kind === "stock" ? " at year end" : ""}${pair.fig.value === 0 ? ` · ${esc(pair.fig.note || "0 or not reported (UNHCR doesn't distinguish)")}` : ""} · Source: UNHCR</span>
+        <span class="small muted">${esc(pm?.label || "")}${pm?.kind === "stock" ? ", counted at the end of the year" : ""}${pair.fig.value === 0 ? ` · ${esc(pair.fig.note || "0 or not reported (UNHCR doesn't distinguish)")}` : ""} · Source: UNHCR</span>
       </a>`; })() : "";
     const quick = pairQuick || (top && top.latest ? `
       <a class="results__quick" href="${esc(quickHref)}" role="option" data-opt${quickIsGoal ? " data-intent" : ""}>
@@ -130,7 +130,7 @@ export async function attachSearch(input, { panelParent = input.closest("form") 
         <span class="results__qa"><span>${esc(top.title)}, ${top.latest.year}:</span> <strong class="num">${numHTML(top.latest.value)}</strong></span>
         <span class="small muted">${m?.kind === "flow"
           ? `New displacements${/disaster/.test(top.latest.measure_id) ? " from disasters" : /conflict/.test(top.latest.measure_id) ? " from conflict" : ""} in ${top.latest.year}, a yearly count (movements, not people)`
-          : `${esc(m?.label || "")}${m?.kind === "stock" ? " at year end" : ""}`} · Source: ${esc(sourceShort(top.latest.measure_id))}</span>
+          : `${esc(m?.label || "")}${m?.kind === "stock" ? ", counted at the end of the year" : ""}`} · Source: ${esc(sourceShort(top.latest.measure_id))}</span>
       </a>` : "");
     // a pair question: the other situations for the origin country it names, under their own heading
     const otherFor = pair ? (r) => {

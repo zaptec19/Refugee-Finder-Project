@@ -25,7 +25,7 @@ export async function rowsFor(list, opts) {
     number_shown: shown(i),
     unit: i.unit || "",
     what_it_measures: what(i),
-    place: i.place || "",
+    where_they_live: i.place || "",
     year: i.year ?? "",
     source: sourceOf(i),
     dataset_release: i.release || "",
@@ -113,7 +113,7 @@ const b64ToBytes = (dataUrl) => Uint8Array.from(atob(dataUrl.split(",")[1]), (ch
 async function toCSV(list, opts) {
   const Papa = (await import(PAPA)).default;
   const rows = await rowsFor(list, opts);
-  const cols = ["kind", "number", "number_shown", "unit", "what_it_measures", "place", "year", "source", "dataset_release",
+  const cols = ["kind", "number", "number_shown", "unit", "what_it_measures", "where_they_live", "year", "source", "dataset_release",
     "my_note", "citation", ...(opts.defs ? ["definition"] : []), "original_row", "situation"];
   const csv = Papa.unparse(rows.map((r) => ({ ...r, number: r.number ?? "" })), { columns: cols });
   const name = `my-collection-${stamp()}.csv`;
@@ -151,7 +151,7 @@ async function toDocx(list, opts, onStatus) {
     children: [new d.Paragraph({ alignment: right ? d.AlignmentType.RIGHT : d.AlignmentType.LEFT,
       children: [new d.TextRun({ text: String(text ?? ""), bold, size: 20 })] })],
   });
-  const head = ["Number", "What it measures", "Place", "Year", "Source", "My note"];
+  const head = ["Number", "What it measures", "Where they live", "Year", "Source", "My note"];
   const widths = [13, 33, 12, 8, 14, 20];
   const table = new d.Table({
     width: { size: 100, type: d.WidthType.PERCENTAGE }, borders,
@@ -159,7 +159,7 @@ async function toDocx(list, opts, onStatus) {
       new d.TableRow({ tableHeader: true, children: head.map((h, k) => cell(h, { bold: true, right: k === 0, width: widths[k] })) }),
       ...rows.map((r) => new d.TableRow({ children: [
         cell(r.number_shown || (r.kind === "chart" ? "chart" : r.kind === "map" ? "map" : r.kind === "reading" ? "reading" : ""), { right: true }),
-        cell(r.what_it_measures), cell(r.place), cell(r.year), cell(r.source), cell(r.my_note),
+        cell(r.what_it_measures), cell(r.where_they_live), cell(r.year), cell(r.source), cell(r.my_note),
       ] })),
     ],
   });
@@ -240,7 +240,7 @@ async function toXlsx(list, opts, onStatus) {
   const ws = wb.addWorksheet("Collection", { views: [{ state: "frozen", ySplit: 1 }] });
   const cols = [
     { header: "Number", key: "number", width: 14 }, { header: "What it measures", key: "what_it_measures", width: 44 },
-    { header: "Place", key: "place", width: 16 }, { header: "Year", key: "year", width: 8 }, { header: "Source", key: "source", width: 18 },
+    { header: "Where they live", key: "where_they_live", width: 18 }, { header: "Year", key: "year", width: 8 }, { header: "Source", key: "source", width: 18 },
     { header: "My note", key: "my_note", width: 30 }, { header: "Dataset release", key: "dataset_release", width: 30 },
     { header: `Citation (${STYLES[opts.style]})`, key: "citation", width: 70 },
     ...(opts.defs ? [{ header: "Definition", key: "definition", width: 60 }] : []),

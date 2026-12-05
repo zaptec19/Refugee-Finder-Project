@@ -125,7 +125,7 @@ function autoLimitations(s) {
 function explainer(MEAS, measure, { what, kindOverride = null, extraNot = null }) {
   const kind = kindOverride || MEAS[measure]?.kind;
   const type = { stock: "A stock: people present at the end of the year, not the number who arrived that year.",
-    flow: "A flow: counted during the year, not a year-end total.",
+    flow: "A flow: counted during the year, not a count at the end of the year.",
     share: "A share: one year-end stock divided by another, both from the same source." }[kind] || "";
   const notInc = extraNot || {
     refugees: "Asylum seekers, people never registered, and people counted under other groups.",
@@ -228,13 +228,14 @@ async function fillMain(S, measure, N, MEAS) {
   const kn = [];
   const lp = s[s.length - 1];
   const [pk, pky] = peak(s);
-  const zeroSub = lp.not_recorded ? "no record in UNHCR's data, shown as 0" : lp.value === 0 ? `year-end total · ${ZERO_NOTE}` : "year-end total";
-  kn.push({ label: `${cap(word)} in ${N[h].n}, ${lp.year}`, value: lp.value, year: lp.year, measure_id: measure, source_id: UNHCR, sub: zeroSub, unit: "people",
+  const counted = `Counted by UNHCR at the end of ${lp.year}`;
+  const zeroSub = lp.not_recorded ? "no record in UNHCR's data, shown as 0" : lp.value === 0 ? `${counted} · ${ZERO_NOTE}` : counted;
+  kn.push({ label: `${people(N, o, word, true)} living in ${N[h].p}, ${lp.year}`, value: lp.value, year: lp.year, measure_id: measure, source_id: UNHCR, sub: zeroSub, unit: "people",
     raw_ref: lp.raw_ref, footnote: null, not_recorded: !!lp.not_recorded, note: lp.not_recorded ? lp.note : lp.note || null,
     explainer: explainer(MEAS, measure, { what: `${groupTitle(N, o, measure, h)} on 31 December ${lp.year}, as reported to UNHCR.` }) });
   if (!notRecorded && pk !== null && !(pky.length === 1 && pky[0] === lp.year)) {
     const pp = s.find((p) => p.year === pky[0]);
-    kn.push({ label: `Peak (${yearsLabel(pky)})`, value: pk, year: pky[0], measure_id: measure, source_id: UNHCR, sub: "highest on record", unit: "people",
+    kn.push({ label: `Highest on record (${yearsLabel(pky)})`, value: pk, year: pky[0], measure_id: measure, source_id: UNHCR, sub: "the most UNHCR has counted for this group at the end of a year", unit: "people",
       raw_ref: pp.raw_ref, footnote: null, years: pky,
       explainer: explainer(MEAS, measure, { what: `The highest year-end figure in UNHCR's series for this group (${s[0].year} to ${s[s.length - 1].year}).` }) });
   } else if (!notRecorded && s.length > 1) {
@@ -249,7 +250,7 @@ async function fillMain(S, measure, N, MEAS) {
   if (S.share.length) {
     const ls = S.share[S.share.length - 1];
     const who = people(N, o, word);
-    kn.push({ label: `Share of all ${who}`, value: ls.pct, year: ls.year, measure_id: measure, source_id: UNHCR, sub: `${word} worldwide, ${ls.year}`, unit: "percent",
+    kn.push({ label: `Share of all ${who} who live in ${N[h].p}`, value: ls.pct, year: ls.year, measure_id: measure, source_id: UNHCR, sub: `out of all ${who} in other countries, end of ${ls.year}`, unit: "percent",
       numerator: ls.value, denominator: ls.total, nums: [ls.value, ls.total],
       explainer: explainer(MEAS, measure, { kindOverride: "share", what: `${groupTitle(N, o, measure, h)} as a share of all ${who} in every host country on 31 December ${ls.year} ({n0} of {n1}).`,
         extraNot: "People displaced inside the country of origin, and people counted under other groups." }) });
@@ -264,7 +265,7 @@ async function fillMain(S, measure, N, MEAS) {
     const s1 = S.share[S.share.length - 1];
     const who = people(N, o, word);
     const where = N[h].p;
-    S.headlines.where_people_are = { text: `${cap(where)} hosts {p0} of all ${who} (${s1.year}), ${s1.pct < s0.pct ? "down" : "up"} from {p1} in ${s0.year}`,
+    S.headlines.where_people_are = { text: `{p0} of all ${who} in other countries live in ${where} (${s1.year}), ${s1.pct < s0.pct ? "down" : "up"} from {p1} in ${s0.year}`,
       pcts: [s1.pct, s0.pct], years: [s1.year, s0.year] };
   }
   // limitations: the page's own (team-written) ones stay; the automatic ones follow this group
@@ -371,7 +372,7 @@ function buildIdp(c, N, MEAS) {
     id: `${c.toLowerCase()}-idp`, title: `Internal displacement in ${N[c].p}`, type: "idp", origin_iso3: c, host_iso3: null,
     origin_name: N[c].n, host_name: null, years: [1993, 2025], region: N[c].r, aliases: [], status: "auto", auto: true,
     main_measure: "idps_unhcr", series: { idps_unhcr: s }, share: [], origin_total: [], hosts_latest: [],
-    key_numbers: [{ label: `IDPs of concern to UNHCR, 2025`, value: 0, year: 2025, measure_id: "idps_unhcr", source_id: UNHCR,
+    key_numbers: [{ label: `People forced from home by conflict, still inside ${N[c].p} (UNHCR count), 2025`, value: 0, year: 2025, measure_id: "idps_unhcr", source_id: UNHCR,
       sub: "no figures recorded, shown as 0", unit: "people", raw_ref: null, not_recorded: true, note,
       explainer: explainer(MEAS, "idps_unhcr", { what: `People displaced inside ${N[c].p} by conflict or violence on 31 December 2025, as reported to UNHCR. ${note}` }) }],
     compare: [], compare_why: null, conflict: [], conflicts: [], main_years: [], violence_deaths: [], events: [],

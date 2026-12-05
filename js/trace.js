@@ -13,9 +13,11 @@ import { openSide, pushSide, closeSide, sheetMode, phoneWidth } from "./popout.j
 
 export const LABEL = {
   refugees: "Refugees", asylum_seekers: "Asylum seekers", oip: "Other people in need of international protection",
-  idps_unhcr: "IDPs (UNHCR)", idps_idmc_conflict: "IDPs, conflict (IDMC)", idps_idmc_disaster: "IDPs, disasters (IDMC)",
+  idps_unhcr: "People displaced by conflict (UNHCR count)", idps_idmc_conflict: "People displaced by conflict and violence (IDMC count)",
+  idps_idmc_disaster: "People displaced by disasters (IDMC count)",
 };
 const INSIDE = ["idps_unhcr", "idps_idmc_conflict", "idps_idmc_disaster", "idmc_conflict_new", "idmc_disaster_new"];
+const STILL_INSIDE = new Set(["idps_unhcr", "idps_idmc_conflict", "idps_idmc_disaster"]);
 const SUM_RE = /^Sum of (\d+) (host countries|rows|disaster events)/;
 const ROWS_FILE = { returned_refugees: "returns" };
 const same = (a, b) => a !== null && a !== undefined && b !== null && b !== undefined && Number(a) === Number(b);
@@ -24,16 +26,18 @@ const same = (a, b) => a !== null && a !== undefined && b !== null && b !== unde
 /** Helpers for one situation: labels, collection items and finding the figure behind a displayed number. */
 export function traceContext(S, SRC, MEAS, GLOSS) {
   const hostName = (iso) => S.hosts_latest?.find((x) => x.host_iso3 === iso)?.name || (iso === S.host_iso3 ? S.host_name : iso);
-  const place = () => (S.type === "pair" ? S.host_name : S.type === "named" ? S.hosts.map(hostName).join(" and ") : S.origin_name);
-  const group = () => S.title.replace(/ in .*$/, "").replace(/, all host countries$/, "");
+  // where the people live: the host(s), "other countries" for everyone from an origin, the country itself for people displaced inside
+  const place = () => (S.type === "pair" ? S.host_name : S.type === "named" ? S.hosts.map(hostName).join(" and ") : S.type === "origin" ? "other countries" : S.origin_name);
+  const group = () => S.title.replace(/ in .*$/, "");
 
   function pointLabel(measure, year, hostIso = null) {
     if (hostIso) return `${S.title.split(" in ")[0]} in ${hostName(hostIso)}, ${year}`;
     if (S.type === "pair" && measure === S.main_measure) return `${S.title}, ${year}`;
     if (S.type === "origin" && measure === S.main_measure) return `${S.title}, ${year}`;
     const what = LABEL[measure] || MEAS[measure]?.label || measure;
+    if (STILL_INSIDE.has(measure)) return `${what}, still inside ${S.origin_name}, ${year}`;
     if (INSIDE.includes(measure)) return `${what} in ${S.origin_name}, ${year}`;
-    if (S.type === "pair") return `${what} from ${S.origin_name} in ${S.host_name}, ${year}`;
+    if (S.type === "pair") return `${what} from ${S.origin_name} living in ${S.host_name}, ${year}`;
     return `${what} from ${S.origin_name}, ${year}`;
   }
 
@@ -76,11 +80,11 @@ export function traceContext(S, SRC, MEAS, GLOSS) {
     return pt;
   }
 
-  const totalPoint = (ot) => point(ot, S.main_measure, `${LABEL[S.main_measure] || MEAS[S.main_measure]?.label} from ${S.origin_name}, all host countries, ${ot.year}`,
-    { allHosts: true, place: "all host countries" });
+  const totalPoint = (ot) => point(ot, S.main_measure, `${LABEL[S.main_measure] || MEAS[S.main_measure]?.label} from ${S.origin_name} living in other countries, ${ot.year}`,
+    { allHosts: true, place: "all other countries" });
 
   const hostRowPoint = (iso, year, value) => ({ value, unit: "people", year, measure_id: S.main_measure, source_id: "unhcr-pop-2026",
-    raw_ref: null, hostIso: iso, label: `${LABEL[S.main_measure] || ""} from ${S.origin_name} in ${hostName(iso)}, ${year}`, place: hostName(iso) });
+    raw_ref: null, hostIso: iso, label: `${LABEL[S.main_measure] || ""} from ${S.origin_name} living in ${hostName(iso)}, ${year}`, place: hostName(iso) });
 
   const sharePoint = (sh) => ({ value: sh.pct, unit: "percent", year: sh.year, measure_id: S.main_measure, source_id: "unhcr-pop-2026",
     raw_ref: null, numerator: sh.value, denominator: sh.total, label: `Share of all ${group()} living in ${place()}, ${sh.year}` });
@@ -216,7 +220,7 @@ function render(body) {
   const diff = pt.kind === "diff";
   const sum = !diff && SUM_RE.exec(pt.note || "");
   const value = pt.unit === "percent" ? pctHTML(pt.value) : numHTML(pt.value);
-  const kind = pt.unit === "percent" ? "a share of two year-end figures" : m.kind === "flow" ? "a yearly count (flow)" : m.kind === "stock" ? "a year-end total (stock)" : "";
+  const kind = pt.unit === "percent" ? "a share of two figures counted at the end of the same year" : m.kind === "flow" ? "a yearly count (flow)" : m.kind === "stock" ? "a count at the end of the year (stock)" : "";
   const fns = (pt.footnote || "").split(";").filter(Boolean).map((f) => S.footnotes?.[f]).filter(Boolean);
   const glossaryId = GLOSS.find((g) => (g.measure_ids || []).includes(pt.measure_id))?.id;
   const item = diff ? null : { ...ctx.itemFromPoint(pt), what: pt.label.replace(/, (?:as on )?[\d-]{4,10}$/, "") };
@@ -304,9 +308,9 @@ function madeHTML(pt, ctx, sum) {
     const parts = shareInputs(pt, ctx);
     return `<h3 class="tp__sec-h">How this number was made</h3>
       <p class="tp__formula">${parts.num ? input(parts.num, parts.numName) : `${esc(parts.numName)} ${numHTML(pt.numerator)}`}
-        <span aria-label="divided by">÷</span> ${parts.den ? input(parts.den, "all host countries") : `all host countries ${numHTML(pt.denominator)}`}
+        <span aria-label="divided by">÷</span> ${parts.den ? input(parts.den, "all other countries") : `all other countries ${numHTML(pt.denominator)}`}
         = ${pctHTML(pt.value)}</p>
-      <p class="small muted">Both are UNHCR year-end figures for ${esc(pt.year)}, from the same release. Select either one to see its own source.</p>`;
+      <p class="small muted">Both are UNHCR figures counted at the end of ${esc(pt.year)}, from the same release. Select either one to see its own source.</p>`;
   }
   if (pt.parts?.length) {
     return `<h3 class="tp__sec-h">How this number was made</h3>
@@ -334,7 +338,7 @@ function shareInputs(pt, ctx) {
   let numName = ctx.place();
   if (pt.numHost) {
     num = { value: pt.numerator, unit: "people", year: pt.year, measure_id: S.main_measure, source_id: "unhcr-pop-2026", raw_ref: null,
-      hostIso: pt.numHost, place: ctx.hostName(pt.numHost), label: `${LABEL[S.main_measure] || ""} from ${S.origin_name} in ${ctx.hostName(pt.numHost)}, ${pt.year}` };
+      hostIso: pt.numHost, place: ctx.hostName(pt.numHost), label: `${LABEL[S.main_measure] || ""} from ${S.origin_name} living in ${ctx.hostName(pt.numHost)}, ${pt.year}` };
     numName = ctx.hostName(pt.numHost);
   } else {
     num = ctx.resolve(pt.numerator, { year: pt.year, measure: S.main_measure });

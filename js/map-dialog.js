@@ -207,9 +207,9 @@ function renderTable() {
   const num = (v) => (v && Number.isFinite(v.value) ? fmt(v.value) : '<span class="no-data">no data</span>');
   const o = fig.origin;
   const rows = [
-    [S.origin_name, "Origin", o && Number.isFinite(o.value) ? `${fmt(o.value)} ${S.type === "idp" ? "" : `(${fig.measureWord}, all host countries)`}` : '<span class="no-data">no data</span>', o?.year ?? "", o ? (ctx.SRC[o.source_id]?.short || "") : ""],
-    ...fig.hostIsos.map((iso, i) => [hostNames[i] || iso, "Host", num(fig.hosts[iso]), fig.hosts[iso]?.year ?? "", fig.hosts[iso]?.source || ""]),
-    ...(showExtra ? fig.extra.map((x) => [x.name, "Other host (another situation)", num(x), x.year ?? "", x.source]) : []),
+    [S.origin_name, "Where they come from", o && Number.isFinite(o.value) ? `${fmt(o.value)} ${S.type === "idp" ? "" : `(${fig.measureWord} living in other countries)`}` : '<span class="no-data">no data</span>', o?.year ?? "", o ? (ctx.SRC[o.source_id]?.short || "") : ""],
+    ...fig.hostIsos.map((iso, i) => [hostNames[i] || iso, "Where they live", num(fig.hosts[iso]), fig.hosts[iso]?.year ?? "", fig.hosts[iso]?.source || ""]),
+    ...(showExtra ? fig.extra.map((x) => [x.name, "Other country where they live (another situation)", num(x), x.year ?? "", x.source]) : []),
   ];
   dlg.querySelector(".map-dialog__table").innerHTML = `<table class="table">
       <caption class="sr-only">Countries on this map and their latest figures</caption>

@@ -21,7 +21,7 @@ import { citeNumbering, markerHTML, citedListHTML, fillCitations, wireCitations 
 
 export const STEPS = [
   ["brief", "Brief"], ["key_numbers", "Key numbers"], ["over_time", "Over time"],
-  ["where_people_are", "Where people are"], ["inside_outside", "Inside vs outside"],
+  ["where_people_are", "Where people are"], ["inside_outside", "Inside the country or abroad"],
   ["compare", "Compare sources"], ["context", "Context"], ["other_angles", "Other angles"],
   ["limitations", "Limitations"], ["sources", "Sources & reading"],
 ];
@@ -319,12 +319,11 @@ function keyNumbers(el) {
 
 /** "What it measures" for the collection table (the year has its own column). */
 function whatOf(kn) {
-  const subject = S.type === "pair" || S.type === "origin" ? S.title : S.type === "named" ? S.title : `IDPs in ${S.origin_name}`;
-  if (kn.unit === "percent") return kn.label.startsWith("Share of all") ? `${kn.label} living in ${place()}` : `${kn.label}: share of ${S.title.split(",")[0]}`;
-  if (kn.label.startsWith("Peak")) return `Peak, ${subject}`;
+  const subject = S.type === "pair" || S.type === "origin" ? S.title : S.type === "named" ? S.title : `People displaced inside ${S.origin_name}`;
+  if (kn.unit === "percent") return kn.label.startsWith("Share of all") ? kn.label : `${kn.label}: share of ${S.title.split(",")[0]}`;
+  if (kn.label.startsWith("Highest on record")) return `Highest on record, ${subject}`;
   if (kn.label.startsWith("In ")) return `${subject}, first year in the data`;
-  if (S.type === "named") return `${S.title.split(" in ")[0]} in ${kn.label.match(/in ([^,]+),/)?.[1] || place()}`;
-  if (S.type === "idp") return kn.label.replace(/, \d{4}$/, "") + ` in ${S.origin_name}`;
+  if (S.type === "named" || S.type === "idp") return kn.label.replace(/, \d{4}$/, "");
   return subject;
 }
 
@@ -350,7 +349,7 @@ function openExplainer(kn, anchorEl) {
 // =================================================================== 6 over time
 function mainLines() {
   if (S.type === "idp") {
-    return [["idps_idmc_conflict", "IDMC (conflict)"], ["idps_unhcr", "UNHCR"]]
+    return [["idps_idmc_conflict", "IDMC count"], ["idps_unhcr", "UNHCR count"]]
       .filter(([k]) => series(k).length).map(([k, lab]) => ({ key: k, label: lab, color: C.idp, dash: k === "idps_unhcr" ? "4,3" : null, pts: series(k) }));
   }
   if (S.type === "named") {
@@ -663,13 +662,13 @@ function wherePeople(el) {
     const y = rows[0]?.year;
     chartBlock(host, {
       id: `${S.id}-hosts`, filename: `${S.id}_hosts_${y}`,
-      title: `Where ${esc(S.title.split(",")[0])} lived in ${y}: the ${Math.min(10, rows.length)} largest host countries`,
-      summary: `Bar chart of host countries in ${y}.`, source: sourceLine(["unhcr-pop-2026"]), pin: { key: `chart:${S.id}:hosts` },
+      title: `Where ${esc(S.title.replace(/ in other countries$/, "").split(",")[0])} lived in ${y}: the ${Math.min(10, rows.length)} countries with the most`,
+      summary: `Bar chart of the countries they lived in, ${y}.`, source: sourceLine(["unhcr-pop-2026"]), pin: { key: `chart:${S.id}:hosts` },
       draw: (w) => Plot.plot({ ...base(w, 34 * rows.length + 40), marginLeft: Math.min(180, w * 0.35), marginRight: 80,
         x: { label: null, tickFormat: (d) => fmt(d), ticks: 3, axis: null }, y: { label: null, domain: rows.map((r) => r.name) },
         marks: [Plot.barX(rows, { y: "name", x: "value", fill: C.refugees, fillOpacity: 0.85 }),
           Plot.text(rows, { y: "name", x: "value", text: (d) => fmt(d.value), dx: 6, textAnchor: "start", fill: "var(--ink)" })] }),
-      table: { columns: [{ key: "name", label: "Host country", type: "text" }, { key: "value", label: `People, ${y}`, type: "num" }], rows },
+      table: { columns: [{ key: "name", label: "Country where they live", type: "text" }, { key: "value", label: `People, ${y}`, type: "num" }], rows },
     });
     return;
   }
@@ -686,7 +685,7 @@ function wherePeople(el) {
     id: `${S.id}-share`, filename: `${S.id}_share`,
     title: S.headlines?.where_people_are ? fillTemplate(S.headlines.where_people_are) : esc(S.title),
     summary: `${plainTitle(S.headlines?.where_people_are || "")}. Area chart of the share in ${where}, ${sh[0].year} to ${last.year}, with a 50% line.`,
-    source: sourceLine(["unhcr-pop-2026"], "Share = people in this host ÷ all people from the same origin in every host country, both year-end"),
+    source: sourceLine(["unhcr-pop-2026"], "Share = people living in this country ÷ all people from the same country living in any other country, both counted at the end of the year"),
     pin: { key: `chart:${S.id}:share` },
     draw: (w) => Plot.plot({ ...base(w, 280), y: { label: null, domain: [0, 100], ticks: [0, 50, 100], tickFormat: (d) => `${d}%` },
       x: { ...base(w).x, domain: [sh[0].year, last.year] },
@@ -705,7 +704,7 @@ function wherePeople(el) {
         Plot.tip(sh, Plot.pointerX({ x: "year", y: "pct", title: (d) => `${d.year}: ${fmt(d.pct, { decimals: 1 })}%\n${fmt(d.value)} of ${fmt(d.total)}` })),
       ] }),
     table: { columns: [{ key: "year", label: "Year", type: "year" }, { key: "value", label: `In ${where}`, type: "num" },
-      { key: "total", label: "All host countries", type: "num" }, { key: "pct", label: "Share", type: "pct" }], rows: sh },
+      { key: "total", label: "All other countries", type: "num" }, { key: "pct", label: "Share", type: "pct" }], rows: sh },
   });
   el.insertAdjacentHTML("beforeend", `<p class="tabular split"><strong>${last.year}:</strong> ${esc(where)} ${numHTML(last.value, { year: last.year })}
       <span class="muted" aria-hidden="true">·</span> everywhere else ${numHTML(last.total - last.value)}
@@ -717,13 +716,13 @@ function wherePeople(el) {
 function insideOutside(el) {
   const out = S.type === "idp" ? series("refugees") : S.origin_total;
   const lines = [
-    { key: "abroad", label: `Refugees from ${S.origin_name}, all countries`, color: C.refugees, pts: out, measure: "refugees" },
-    { key: "idps_idmc_conflict", label: "IDPs inside, IDMC", color: C.idp, pts: series("idps_idmc_conflict"), measure: "idps_idmc_conflict" },
-    { key: "idps_unhcr", label: "IDPs inside, UNHCR", color: C.idp, dash: "4,3", pts: series("idps_unhcr"), measure: "idps_unhcr" },
+    { key: "abroad", label: `Refugees from ${S.origin_name} in other countries`, color: C.refugees, pts: out, measure: "refugees" },
+    { key: "idps_idmc_conflict", label: `Displaced inside ${S.origin_name}, IDMC count`, color: C.idp, pts: series("idps_idmc_conflict"), measure: "idps_idmc_conflict" },
+    { key: "idps_unhcr", label: `Displaced inside ${S.origin_name}, UNHCR count`, color: C.idp, dash: "4,3", pts: series("idps_unhcr"), measure: "idps_unhcr" },
   ].filter((l) => l.pts.length && l.pts.some((p) => p.value));
   const ly = Math.max(...lines.map((l) => l.pts[l.pts.length - 1].year));
   const at = (l) => l.pts.find((p) => p.year === ly);
-  const parts = lines.filter(at).map((l) => `${numHTML(at(l).value, { year: ly })} ${l.key === "abroad" ? `refugees from ${esc(S.origin_name)} lived abroad` : `IDPs inside the country (${l.key === "idps_unhcr" ? "UNHCR" : "IDMC"})`}`);
+  const parts = lines.filter(at).map((l) => `${numHTML(at(l).value, { year: ly })} ${l.key === "abroad" ? `refugees from ${esc(S.origin_name)} lived in other countries` : `people were displaced inside the country (${l.key === "idps_unhcr" ? "UNHCR" : "IDMC"} count)`}`);
   const host = document.createElement("div");
   el.append(host);
   chartBlock(host, {
@@ -731,7 +730,7 @@ function insideOutside(el) {
     title: `In ${ly}: ${parts.join("; ")}`,
     summary: `Line chart: people who left ${S.origin_name} and people displaced inside it. UNHCR and IDMC IDP figures are separate lines and are never added.`,
     source: sourceLine(lines.flatMap((l) => l.pts.map((p) => p.source_id))),
-    note: `${icon("info", { size: 14 })} UNHCR and IDMC IDP figures overlap, so they are two separate lines and are never added. All three are year-end totals.`,
+    note: `${icon("info", { size: 14 })} UNHCR and IDMC IDP figures overlap, so they are two separate lines and are never added. All three are counted at the end of each year.`,
     pin: { key: `chart:${S.id}:inside_outside` },
     draw: (w) => {
       const all = lines.flatMap((l) => l.pts.map((p) => ({ ...p, line: l.label, key: l.key })));
@@ -795,7 +794,7 @@ function defaultWhy() {
   return { columns: ["unhcr-pop-2026", "idmc-conflict-2026"], rows: [
     { label: "Who is counted", "unhcr-pop-2026": "Conflict IDPs UNHCR protects or assists", "idmc-conflict-2026": "Everyone displaced inside the country by conflict and violence" },
     { label: "Method", "unhcr-pop-2026": "Reported to UNHCR, often by the government", "idmc-conflict-2026": "Estimates built from several sources" },
-    { label: "Coverage", "unhcr-pop-2026": "Year-end total, from 1993", "idmc-conflict-2026": "Year-end total, from 2009" },
+    { label: "Coverage", "unhcr-pop-2026": "Counted at the end of each year, from 1993", "idmc-conflict-2026": "Estimated for the end of each year, from 2009" },
     { label: "Causes", "unhcr-pop-2026": "Conflict only", "idmc-conflict-2026": "Conflict and violence (disasters are a separate series)" },
   ] };
 }
@@ -812,7 +811,7 @@ function context(el) {
       title: `Deaths in organized violence in ${esc(S.origin_name)} peaked at ${numHTML(peak.value, { year: peak.year })} in ${peak.year}`,
       summary: `Bar chart of deaths in organized violence per year in ${S.origin_name}, UCDP best estimate.`,
       source: sourceLine(["ucdp-ov-26.1"], "Best estimate of deaths in state-based, non-state and one-sided violence"),
-      note: `${icon("info", { size: 14 })} ${CORRELATION} Deaths are a yearly count; displacement figures are year-end totals.`,
+      note: `${icon("info", { size: 14 })} ${CORRELATION} Deaths are a yearly count; displacement figures are counted at the end of each year.`,
       pin: { key: `chart:${S.id}:violence` },
       draw: (w) => Plot.plot({ ...base(w, 200), marks: [Plot.barY(deaths, { x: "year", y: "value", fill: C.context, fillOpacity: 0.8, insetLeft: 0.5, insetRight: 0.5 }),
         Plot.ruleY([0], { stroke: "var(--line-strong)" }), Plot.tip(deaths, Plot.pointerX({ x: "year", y: "value", title: (d) => `${d.year}: ${fmt(d.value)} deaths${d.note ? `\n${d.note}` : ""}` }))],
@@ -874,7 +873,7 @@ function otherAngles(el) {
       title: `Returns to ${esc(S.origin_name)}${S.type === "pair" ? ` from ${esc(S.host_name)}` : ""}: most in ${pk.year} (${numHTML(pk.value, { year: pk.year })})`,
       summary: `Bar chart of returned refugees per year.`,
       source: sourceLine(["unhcr-solutions-2026"], "Returned refugees counted during each year"),
-      note: `${icon("info", { size: 14 })} A yearly count (flow), not a year-end total. Years with no row are shown as gaps, not zeros. ${numHTML(total)} returns over these years in all.`,
+      note: `${icon("info", { size: 14 })} A yearly count (flow), not a count at the end of the year. Years with no row are shown as gaps, not zeros. ${numHTML(total)} returns over these years in all.`,
       pin: { key: `chart:${S.id}:returns` },
       draw: (w) => Plot.plot({ ...base(w, 200), x: { ...base(w).x, type: "band", tickFormat: (d) => (d % 5 === 0 ? String(d) : "") },
         marks: [Plot.barY(ret, { x: "year", y: "value", fill: C.refugees, fillOpacity: 0.75 }), Plot.ruleY([0], { stroke: "var(--line-strong)" }),

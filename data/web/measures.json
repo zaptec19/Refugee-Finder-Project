@@ -35,7 +35,7 @@
  },
  {
   "id": "idps_unhcr",
-  "label": "IDPs of concern to UNHCR",
+  "label": "People displaced inside their own country by conflict (UNHCR count)",
   "source_ids": [
    "unhcr-pop-2026"
   ],
@@ -86,7 +86,7 @@
  },
  {
   "id": "others_of_concern",
-  "label": "Others of concern",
+  "label": "Others UNHCR protects or assists (others of concern)",
   "source_ids": [
    "unhcr-pop-2026"
   ],
@@ -128,7 +128,7 @@
   "unit": "people",
   "start_year": null,
   "group": "refugees",
-  "plain": "Refugees who went back to their own country during the year. A yearly count, not a year-end total.",
+  "plain": "Refugees who went back to their own country during the year. A yearly count, not a count at the end of the year.",
   "years_in_data": [
    1965,
    2025
@@ -230,7 +230,7 @@
  },
  {
   "id": "idps_idmc_conflict",
-  "label": "IDPs (conflict and violence), IDMC",
+  "label": "People displaced inside their own country by conflict and violence (IDMC count)",
   "source_ids": [
    "idmc-conflict-2026"
   ],
@@ -263,7 +263,7 @@
  },
  {
   "id": "idps_idmc_disaster",
-  "label": "IDPs (disasters), IDMC, by event",
+  "label": "People still displaced inside their own country by disasters (IDMC count, by event)",
   "source_ids": [
    "idmc-disaster-2026"
   ],

@@ -10,8 +10,17 @@ let card = null;
 let showing = null;   // iso currently shown
 let pinned = false;   // opened by a tap: stays until the next tap elsewhere
 
+// the name inside a sentence ("from the United States"): names.json `p`, the situation titles' rule
+let names = {};
+const namesReady = getJSON("data/web/names.json").then((n) => { names = n || {}; }).catch(() => {});
+/** The country's name for a sentence: "the United States" for "United States"; any other display name as it is. */
+export function inSentence(iso, name) {
+  const n = names[iso];
+  return n && n.p && (n.n === name || n.p.replace(/^the /, "") === name) ? n.p : name;
+}
+
 export function loadCountry(iso) {
-  if (!cache.has(iso)) cache.set(iso, getJSON(`data/web/country/${iso}.json`).catch(() => null));
+  if (!cache.has(iso)) cache.set(iso, Promise.all([getJSON(`data/web/country/${iso}.json`).catch(() => null), namesReady]).then(([c]) => c));
   return cache.get(iso);
 }
 
@@ -38,33 +47,33 @@ function ensure() {
   return card;
 }
 
-function rows(c, year) {
+function rows(c, year, name) {
   const from = c?.from || {};
   const hosted = c?.hosted || {};
   const internal = c?.internal || {};
   const out = [
-    ["Refugees from here", at(from.refugees, year), "UNHCR"],
-    ["Refugees hosted here", at(hosted.refugees, year), "UNHCR"],
-    ["Displaced inside", at(internal.idps_idmc_conflict, year), "IDMC · conflict"],
-    ["Displaced inside", at(internal.idps_unhcr, year), "UNHCR · IDPs it assists"],
+    [`Refugees from ${name} living in other countries`, at(from.refugees, year), "UNHCR count"],
+    [`Refugees from other countries living in ${name}`, at(hosted.refugees, year), "UNHCR count"],
+    [`Forced from home by conflict, still inside ${name}`, at(internal.idps_idmc_conflict, year), "IDMC count"],
+    [`Forced from home by conflict, still inside ${name}`, at(internal.idps_unhcr, year), "UNHCR count · people it protects or assists"],
   ];
   const dis = at(internal.idmc_disaster_new, year);
-  if (dis) out.push([`Disaster displacements in ${year}`, dis, "IDMC · moves in the year, not people"]);
+  if (dis) out.push([`Times people were forced to move by disasters in ${year}`, dis, "IDMC count · moves in the year, not people"]);
   return out;
 }
 
 function html(f, year, c) {
   const head = `<div class="globe-card__head"><strong>${esc(f.name)}</strong><span class="muted tabular">${year}</span></div>
     <div class="globe-card__main"><span class="globe-card__big">${val(f.value)}</span>
-      <span class="globe-card__src">displaced in total: people who left plus people displaced inside (UNHCR)</span></div>`;
+      <span class="globe-card__src">people from ${esc(inSentence(f.iso, f.name))} forced from home, living in other countries or still inside (UNHCR count)</span></div>`;
   if (c === undefined) return `${head}<p class="small muted globe-card__loading">Loading…</p>`;
   if (c === null) return `${head}<p class="small muted">No more figures for this country.</p>`;
-  const r = rows(c, year);
+  const r = rows(c, year, inSentence(f.iso, f.name));
   const idmc = r[2][1] !== undefined;
   const unhcr = r[3][1] !== undefined;
   return `${head}
     <dl class="globe-card__rows">${r.map(([k, v, src]) => `<div><dt>${esc(k)}<span class="globe-card__src">${esc(src)}</span></dt><dd>${val(v)}</dd></div>`).join("")}</dl>
-    <p class="globe-card__foot">${idmc && unhcr ? "IDMC and UNHCR are never added. " : ""}Year-end figures. ${f.touch ? `<a href="country.html?iso=${esc(f.iso)}">Open ${esc(f.name)} &rsaquo;</a>` : "Click for a preview."}</p>`;
+    <p class="globe-card__foot">${idmc && unhcr ? "IDMC and UNHCR are never added. " : ""}Counted at the end of ${year}. ${f.touch ? `<a href="country.html?iso=${esc(f.iso)}">Open ${esc(f.name)} &rsaquo;</a>` : "Click for a preview."}</p>`;
 }
 
 function place(x, y) {

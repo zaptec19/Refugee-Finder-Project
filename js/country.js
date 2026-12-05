@@ -16,16 +16,20 @@ initPage({ page: "country" });
 document.body.classList.add("page-country");
 const iso = (new URLSearchParams(location.search).get("iso") || "IND").toUpperCase();
 const main = document.getElementById("main");
-const LABEL = { refugees: "Refugees", asylum_seekers: "Asylum seekers", oip: "Other people in need of international protection",
-  stateless: "Stateless people", others_of_concern: "Others of concern", idps_unhcr: "IDPs (UNHCR)", idps_idmc_conflict: "IDPs, conflict (IDMC)",
-  others_inside: "Others of concern inside the country (UNHCR)" };
+// legend, Data view and tooltip names (the chart title says where the people are)
+const LABEL = { refugees: "Refugees", asylum_seekers: "Asylum seekers", oip: "Other people needing protection",
+  stateless: "Stateless people", others_of_concern: "Others UNHCR supports", idps_unhcr: "Displaced inside, UNHCR count",
+  idps_idmc_conflict: "Displaced inside, IDMC count", others_inside: "Others UNHCR supports inside the country" };
+// the group names in chart titles, in running text
+const TNAME = { refugees: "refugees", asylum_seekers: "asylum seekers", oip: "others needing protection", stateless: "stateless people",
+  others_of_concern: "others UNHCR supports" };
 const ABROAD_KEYS = ["refugees", "asylum_seekers", "oip", "stateless", "others_of_concern"];
 const INSIDE_KEYS = ["idps_unhcr", "idps_idmc_conflict", "others_inside"];
 const hasData = (v) => Array.isArray(v) && v.some(([, x]) => x != null);
 /** "a", "a and b", "a, b and c" */
 const listJoin = (xs) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
 const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
-const SHORT = { oip: "OIP" };
+const SHORT = { oip: "Others needing protection" };
 const COLOR = { refugees: C.refugees, asylum_seekers: C.asylum, oip: C.oip, stateless: C.stateless, others_of_concern: C.context,
   idps_unhcr: C.idp, idps_idmc_conflict: C.idp, others_inside: C.context };
 const UNHCR_KEYS = new Set(["refugees", "asylum_seekers", "oip", "stateless", "others_of_concern", "idps_unhcr", "others_inside"]);
@@ -38,12 +42,7 @@ try {
   // the name inside a sentence ("hosted in the United States"): the same rule as the situation titles (build_web.py
   // place(), written to names.json as `p`). Headings that are just the name (the h1) keep the bare name.
   const P = names[iso]?.n === c.name && names[iso]?.p ? names[iso].p : c.name;
-  // plural group names, as content/measures.json writes them ("Stateless people"), in running text
-  const M = Object.fromEntries((Array.isArray(meas) ? meas : Object.values(meas || {})).map((m) => [m.id, m]));
-  const groupName = (k) => {
-    const l = M[k]?.label || LABEL[k] || k;
-    return /^[A-Z][a-z]/.test(l) ? l.charAt(0).toLowerCase() + l.slice(1) : l;
-  };
+  const groupName = (k) => TNAME[k] || (LABEL[k] || k).toLowerCase();
   // what this page really has, for the subtitle and the chart titles
   const hostedKeys = ABROAD_KEYS.filter((k) => hasData(c.hosted[k]));
   const fromKeys = ABROAD_KEYS.filter((k) => hasData(c.from[k]));
@@ -54,10 +53,10 @@ try {
   const insidePhrases = (where) => {
     const idpSrc = [insideKeys.includes("idps_unhcr") && "UNHCR", insideKeys.includes("idps_idmc_conflict") && "IDMC"].filter(Boolean);
     return [idpSrc.length && `people displaced inside ${where} (${idpSrc.join(" and ")})`,
-      insideKeys.includes("others_inside") && `others of concern inside ${where} (UNHCR)`].filter(Boolean);
+      insideKeys.includes("others_inside") && `others UNHCR supports inside ${where}`].filter(Boolean);
   };
   const subtitle = (() => {
-    const parts = [hostedKeys.length && `people UNHCR counts as living in ${P}`, fromKeys.length && `people from ${P} counted abroad`];
+    const parts = [hostedKeys.length && `people from other countries living in ${P}`, fromKeys.length && `people from ${P} living in other countries`];
     const idpSrc = [insideKeys.includes("idps_unhcr") || insideKeys.includes("others_inside") ? "UNHCR" : "",
       insideKeys.includes("idps_idmc_conflict") || flowKeys.length ? "IDMC" : ""].filter(Boolean);
     // IDMC's new displacements alone count movements, not people
@@ -67,9 +66,10 @@ try {
   })();
   const G = Object.fromEntries(gloss.map((g) => [g.id, g]));
   const last = (arr) => (arr && arr.length ? arr[arr.length - 1] : null);
+  // the line under the number names the year: {y}
   const card = (label, pair, sub, term) => (pair ? `<article class="card kn kn--small"><div class="kn__head"><div class="kn__label">${esc(label)}, ${pair[0]}</div>
       ${term && G[term] ? `<span class="kn__help"><button class="help-btn" type="button" data-term-help="${term}" aria-label="What does this mean: ${esc(G[term].term)}?" aria-haspopup="dialog">?</button></span>` : ""}</div>
-      <div class="kn__value" style="cursor:default">${numHTML(pair[1])}</div><div class="kn__sub">${esc(sub)}</div></article>` : "");
+      <div class="kn__value" style="cursor:default">${numHTML(pair[1])}</div><div class="kn__sub">${esc(sub.replace("{y}", pair[0]))}</div></article>` : "");
   const groups = {};
   for (const s of c.situations) (groups[TYPE[s.type]] ||= []).push(s);
 
@@ -79,13 +79,13 @@ try {
   const oipByOrigin = top.some((o) => o.oip != null);
   const topYear = top[0]?.year || last(c.hosted.refugees)?.[0] || "";
   const cell = (v) => (v == null ? '<span class="muted">no data</span>' : numHTML(v));
-  const topHTML = top.length ? `<section class="learn__section"><h2>Largest groups hosted (${topYear})</h2>
-      <div class="table-wrap table-wrap--plain"><table class="table top-groups"><thead><tr><th scope="col">From</th><th scope="col" class="num">Refugees</th>
-        ${hostsOip ? `<th scope="col" class="num">Other people in need of international protection</th>` : ""}</tr></thead>
+  const topHTML = top.length ? `<section class="learn__section"><h2>Where the refugees living in ${esc(P)} come from (${topYear})</h2>
+      <div class="table-wrap table-wrap--plain"><table class="table top-groups"><thead><tr><th scope="col">Country of origin</th><th scope="col" class="num">Refugees</th>
+        ${hostsOip ? `<th scope="col" class="num">Other people needing protection</th>` : ""}</tr></thead>
       <tbody>${top.map((o) => `<tr><td><a href="situation.html?id=${o.origin_iso3.toLowerCase()}-${iso.toLowerCase()}">${esc(o.name)}</a></td>
         <td class="num">${cell(o.refugees ?? o.value)}</td>${hostsOip ? `<td class="num">${oipByOrigin ? cell(o.oip) : ""}</td>` : ""}</tr>`).join("")}</tbody></table></div>
-      ${hostsOip && !oipByOrigin ? `<p class="small muted">OIP not split by origin in this data.</p>` : ""}
-      <p class="small muted">${hostsOip ? "Refugees and other people in need of international protection are separate UNHCR groups; the columns are never added. " : ""}UNHCR, year-end ${topYear}.</p></section>` : "";
+      ${hostsOip && !oipByOrigin ? `<p class="small muted">Other people needing protection are not split by country of origin in this data.</p>` : ""}
+      <p class="small muted">${hostsOip ? "Refugees and other people in need of international protection are separate UNHCR groups; the columns are never added. " : ""}Counted by UNHCR at the end of ${topYear}.</p></section>` : "";
 
   // hosted and from figures that look like a mistake side by side: one at least 50 times the other (same measure, same
   // year, both with data and above 0). Only the two figures on the cards; the format switch reaches them.
@@ -93,8 +93,8 @@ try {
     const h = last(c.hosted[k]), f = last(c.from[k]);
     if (!h || !f || h[0] !== f[0] || h[1] == null || f[1] == null || h[1] <= 0 || f[1] <= 0) return [];
     const tail = " These are different groups, so the two figures are not expected to be close.";
-    if (h[1] >= 50 * f[1]) return [{ text: `{n0} ${noun} from other countries live in ${P}, while {n1} ${noun} from ${P} live abroad.${tail}`, nums: [h[1], f[1]] }];
-    if (f[1] >= 50 * h[1]) return [{ text: `{n0} ${noun} from ${P} live abroad, while {n1} ${noun} from other countries live in ${P}.${tail}`, nums: [f[1], h[1]] }];
+    if (h[1] >= 50 * f[1]) return [{ text: `{n0} ${noun} from other countries live in ${P}, while {n1} ${noun} from ${P} live in other countries.${tail}`, nums: [h[1], f[1]] }];
+    if (f[1] >= 50 * h[1]) return [{ text: `{n0} ${noun} from ${P} live in other countries, while {n1} ${noun} from other countries live in ${P}.${tail}`, nums: [f[1], h[1]] }];
     return [];
   });
   const idmcFlows = flowKeys;
@@ -102,14 +102,14 @@ try {
     <div class="country-head"><div><p class="eyebrow">Country${c.region ? ` · ${esc(c.region)}` : ""}</p><h1>${esc(c.name)}</h1>
       ${subtitle ? `<p class="country-sub">${esc(subtitle)}</p>` : ""}</div><figure class="mini-globe country-globe" id="cg"></figure></div>
     <div class="card-grid">
-      ${card("Refugees hosted", last(c.hosted.refugees), "year-end total, all origins (UNHCR)", "refugee")}
-      ${card("Other people in need of international protection hosted", last(c.hosted.oip), "year-end total, all origins (UNHCR); a separate group, not added to refugees", "oip")}
-      ${card(`Refugees from ${P}`, last(c.from.refugees), "year-end total, all host countries (UNHCR)", "refugee")}
-      ${card(`Other people in need of international protection from ${P}`, last(c.from.oip), "year-end total, all host countries (UNHCR); a separate group", "oip")}
-      ${card("IDPs inside, UNHCR", last(c.internal.idps_unhcr), "year-end total")}
-      ${card("IDPs inside, IDMC (conflict)", last(c.internal.idps_idmc_conflict), "year-end total, shown beside UNHCR, never added")}
+      ${card(`Refugees from other countries living in ${P}`, last(c.hosted.refugees), "Counted by UNHCR at the end of {y}, from all countries of origin", "refugee")}
+      ${card(`Other people from abroad needing protection, living in ${P}`, last(c.hosted.oip), "Counted by UNHCR at the end of {y}, from all countries of origin. A separate group, not added to refugees", "oip")}
+      ${card(`Refugees from ${P} living in other countries`, last(c.from.refugees), "Counted by UNHCR at the end of {y}, in all the countries where they live", "refugee")}
+      ${card(`Other people from ${P} needing protection, living in other countries`, last(c.from.oip), "Counted by UNHCR at the end of {y}, in all the countries where they live. A separate group", "oip")}
+      ${card(`People forced from home by conflict, still inside ${P} (UNHCR count)`, last(c.internal.idps_unhcr), "People UNHCR protects or assists, counted at the end of {y}")}
+      ${card(`People forced from home by conflict, still inside ${P} (IDMC count)`, last(c.internal.idps_idmc_conflict), "IDMC estimate for the end of {y}. Shown beside UNHCR's count, never added")}
     </div>
-    <p class="small muted country-key">Hosted: people from other countries living here. From: people from here living abroad.
+    <p class="small muted country-key">Each card is a separate count, and the cards are never added together.
       <a href="learn.html#reading-numbers">Reading the numbers</a></p>
     ${ratioNotes.map((t) => `<p class="small country-ratio" data-ratio>${fillTemplate(t)}</p>`).join("")}
     <section class="learn__section" id="hosted-chart"></section>
@@ -130,7 +130,7 @@ try {
   // who are the refugees hosted here: age and sex (sums over origins; plain numbers, like the rest of this page)
   const asw = main.querySelector("#age-sex-wrap");
   if (asw) {
-    ageSexBlock(asw, c.demographics, { group: c.demographics?.group || `refugees hosted in ${P}`, idBase: `country-${iso.toLowerCase()}` });
+    ageSexBlock(asw, c.demographics, { group: c.demographics?.group || `refugees from other countries living in ${P}`, idBase: `country-${iso.toLowerCase()}` });
     bindGlossary(asw, Object.values(G));
   }
 
@@ -153,7 +153,7 @@ try {
       id: `${iso}-${id}`, filename: `${iso}_${id}`, title, source: `${srcs.length > 1 ? "Sources" : "Source"}: ${srcs.join("; ")}`,
       fullTitle: ks.length > 3 ? full : "",
       summary: `${full}. Lines for ${ls.map((l) => LABEL[l.k] || l.k).join(", ")}.`,
-      note: "Each line is a separate year-end series; lines are never added together. A series with a single year shows as a dot.",
+      note: "Each line is a separate count, made at the end of each year; lines are never added together. A series with a single year shows as a dot.",
       draw: (w) => Plot.plot({ ...base(w, 260), marginRight: w < 520 ? 70 : 170, marks: [Plot.ruleY([0], { stroke: "var(--line-strong)" }),
         ...ls.map((l) => Plot.lineY(l.pts, { x: "year", y: "value", stroke: l.color, strokeWidth: 2, strokeDasharray: l.k === "idps_unhcr" ? "4,3" : null })),
         ...isolatedMarks(ls),
@@ -166,18 +166,18 @@ try {
   };
   // the short form: the first two groups drawn, then "and other groups"
   const shortList = (names) => `${names.slice(0, 2).join(", ")} and other groups`;
-  block("hosted-chart", (ks, short) => `${cap(short ? shortList(ks.map(groupName)) : listJoin(ks.map(groupName)))} hosted in ${P}`, c.hosted);
+  block("hosted-chart", (ks, short) => `${cap(short ? shortList(ks.map(groupName)) : listJoin(ks.map(groupName)))} from abroad living in ${P}`, c.hosted);
   // no internal year-end series: say so plainly under the chart (no data is not zero)
   const noInside = insideKeys.length ? ""
-    : flowKeys.length ? `No year-end figures for people displaced inside ${P} in UNHCR or IDMC data. This is not the same as zero. IDMC's yearly new displacements are shown below.`
+    : flowKeys.length ? `No end-of-year figures for people displaced inside ${P} in UNHCR or IDMC data. This is not the same as zero. IDMC's yearly new displacements are shown below.`
     : `No internal displacement figures for ${P} in UNHCR or IDMC data. This is not the same as zero.`;
   block("from-chart", (ks, short) => {
     const abroad = ks.filter((k) => ABROAD_KEYS.includes(k)).map(groupName);
     // the place is named once: after "from X, abroad" the inside part says "the country"
-    const inside = ks.some((k) => INSIDE_KEYS.includes(k)) ? insidePhrases(abroad.length && !short ? "the country" : P) : [];
-    if (short) return `${cap(shortList([...abroad, ...inside]))} from ${P}`;
+    const inside = ks.some((k) => INSIDE_KEYS.includes(k)) ? insidePhrases(abroad.length && !short ? "it" : P) : [];
+    if (short) return `${cap(shortList([...abroad, ...inside]))} from ${P}, ${abroad.length && inside.length ? "abroad and inside it" : inside.length ? "inside the country" : "living abroad"}`;
     if (!abroad.length) return cap(listJoin(inside));
-    return `${cap(listJoin(abroad))} from ${P}, abroad${inside.length ? `, and ${listJoin(inside)}` : ""}`;
+    return `${cap(listJoin(abroad))} from ${P} living abroad${inside.length ? `, and ${listJoin(inside)}` : ""}`;
   }, { ...c.from, ...Object.fromEntries(Object.entries(insideSeries).filter(([, v]) => v && v.length)) }, noInside);
 
   // IDMC's yearly new displacements: a bar per year, never on the year-end axis

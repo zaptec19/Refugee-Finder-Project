@@ -4,7 +4,7 @@
 // (with the cross-document view transition). Esc or a click elsewhere closes it.
 // Every figure comes straight from data/web/country/<ISO>.json; a missing value says "no data", never 0.
 import { esc, numHTML, applyNumbers } from "./format.js";
-import { loadCountry } from "./globe-card.js";
+import { loadCountry, inSentence } from "./globe-card.js";
 
 let card = null;
 let current = null;          // iso shown
@@ -52,10 +52,10 @@ function html(iso, name, c) {
     .sort((a, b) => b.latest.value - a.latest.value)[0];
   return `${head}
     <dl class="globe-preview__rows">
-      <div><dt>Refugees from ${esc(name)}</dt><dd>${fig(from)}</dd></div>
-      <div><dt>Refugees hosted in ${esc(name)}</dt><dd>${fig(hosted)}</dd></div>
+      <div><dt>Refugees from ${esc(inSentence(iso, name))} living in other countries</dt><dd>${fig(from)}</dd></div>
+      <div><dt>Refugees from other countries living in ${esc(inSentence(iso, name))}</dt><dd>${fig(hosted)}</dd></div>
     </dl>
-    <p class="globe-preview__src small muted">UNHCR, year-end; latest year with a figure.</p>
+    <p class="globe-preview__src small muted">Counted by UNHCR at the end of the year; the latest year with a figure.</p>
     ${top ? `<p class="globe-preview__top small"><span class="muted">Top situation:</span> <a href="situation.html?id=${esc(top.id)}">${esc(top.title)}</a></p>` : ""}
     ${open}`;
 }

@@ -9,7 +9,7 @@ import { esc, fmt, fmtPct, numHTML, pctHTML, fillTemplate, applyNumbers } from "
 import { chartBlock, Plot, base } from "./charts.js";
 
 const AGES = [["demo_age_0_4", "0–4"], ["demo_age_5_11", "5–11"], ["demo_age_12_17", "12–17"], ["demo_age_18_59", "18–59"], ["demo_age_60", "60 and over"]];
-const SOURCE = "Source: UNHCR Refugee Data Finder, demographics (2026 release). Year-end figures.";
+const SOURCE = "Source: UNHCR Refugee Data Finder, demographics (2026 release). Counted at the end of the year.";
 const term = (id, word) => `<span class="term" tabindex="0" data-term="${id}">${word}</span>`;
 
 /** The people type the block counts (the page's own: refugees, asylum seekers or OIP), as words. */
