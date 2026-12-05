@@ -9,7 +9,8 @@ let loading = null;
 
 function load(model) {
   if (!loading) {
-    loading = pipeline("feature-extraction", model).then((p) => (extractor = p));
+    // q8 is the default for wasm; naming it keeps the console free of the "dtype not specified" warning
+    loading = pipeline("feature-extraction", model, { dtype: "q8" }).then((p) => (extractor = p));
   }
   return loading;
 }

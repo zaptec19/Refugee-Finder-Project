@@ -57,7 +57,43 @@ function peak(s) {
 }
 
 // Same rule as build_web.py over_time_headline: first year, a turning point (peak or low) if the series turns, latest year.
+// A big dip the title would skip is named too: build_web.py dip_headline() (at most half the highest value since the
+// previous named point, a drop and a rise afterwards of at least 10% of the series' highest value; at most 4 points).
 function overTimeHeadline(subject, s) {
+  const base = overTimeBase(subject, s);
+  if (!base) return base;
+  const lead = s.findIndex((p) => p.value > 0);
+  const t = lead > 0 ? s.slice(lead) : s;
+  const top = Math.max(...t.map((p) => p.value));
+  const named = base.text.startsWith(`${subject} stayed`) ? [0, t.length - 1] : t.map((p, i) => (base.years.includes(p.year) ? i : -1)).filter((i) => i >= 0);
+  if (named.length >= 4 || !top) return base;
+  let best = null;
+  for (let k = 0; k + 1 < named.length; k++) {
+    const a = named[k], b = named[k + 1];
+    if (b - a < 2) continue;
+    let d = a + 1;
+    for (let i = a + 1; i < b; i++) if (t[i].value < t[d].value) d = i;
+    const prior = Math.max(...t.slice(a, d).map((p) => p.value));
+    const dv = t[d].value;
+    if (dv <= 0.5 * prior && prior - dv >= 0.1 * top && t[b].value - dv >= 0.1 * top) {
+      // a big rise before the dip is named too (its high), so "fell from a to the dip" never hides it
+      let hi = a;
+      for (let i = a; i < d; i++) if (t[i].value > t[hi].value) hi = i;
+      const add = [d, ...(hi !== a && t[hi].value - t[a].value >= 0.1 * top ? [hi] : [])];
+      if (named.length + add.length <= 4 && (!best || prior - dv > best[1])) best = [add, prior - dv];
+    }
+  }
+  if (!best) return base;
+  const pts = [...named, ...best[0]].sort((x, y) => x - y).map((i) => t[i]);
+  const leg = (x, y) => (y.value > x.value ? "rose" : y.value < x.value ? "fell" : "was back at");
+  let text = `${subject} ${leg(pts[0], pts[1])} from {n0} (${pts[0].year}) to {n1} (${pts[1].year})`;
+  for (let k = 2; k < pts.length; k++) { const lg = leg(pts[k - 1], pts[k]); text += `, then ${lg}${lg.endsWith("at") ? "" : " to"} {n${k}} (${pts[k].year})`; }
+  const filled = pts.reduce((x, p, k) => x.replace(`{n${k}}`, p.value.toLocaleString("en-US")), text);
+  if (filled.length > 160) return base;      // too long with the dip: keep the plain title
+  return { text, nums: pts.map((p) => p.value), years: pts.map((p) => p.year), dip: t[best[0][0]].year };
+}
+
+function overTimeBase(subject, s) {
   // never start on a 0 ("0 or not reported"): the title starts at the first figure above 0
   const lead = s.findIndex((p) => p.value > 0);
   if (lead > 0) s = s.slice(lead);

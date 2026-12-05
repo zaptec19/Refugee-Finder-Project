@@ -32,7 +32,7 @@
    "idps_idmc_disaster"
   ],
   "plain": "Someone forced to leave home who stays inside their own country. The UN Guiding Principles (1998) set no minimum distance.",
-  "how_sources_differ": "UNHCR counts conflict IDPs it protects or assists ('of concern'), from 1993. IDMC estimates all IDPs from conflict and violence (from 2009) and from disasters (from 2008). The two overlap, so they are shown side by side and never added.",
+  "how_sources_differ": "UNHCR counts the people displaced by conflict that it protects or assists ('of concern'), at the end of each year, from 1993. IDMC estimates everyone still displaced inside the country at the end of each year, from conflict and violence (from 2009) and from disasters (from 2008). They use different methods and overlap, so they are shown side by side and never added.",
   "source_ids": [
    "unhcr-pop-2026",
    "idmc-conflict-2026",

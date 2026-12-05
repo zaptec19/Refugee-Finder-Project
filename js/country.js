@@ -98,6 +98,8 @@ try {
     return [];
   });
   const idmcFlows = flowKeys;
+  // the two "still inside" cards: the "shown beside" sentence only when both are on the page
+  const idpU = last(c.internal.idps_unhcr), idpI = last(c.internal.idps_idmc_conflict);
   main.innerHTML = `<div class="page page--narrow">
     <div class="country-head"><div><p class="eyebrow">Country${c.region ? ` · ${esc(c.region)}` : ""}</p><h1>${esc(c.name)}</h1>
       ${subtitle ? `<p class="country-sub">${esc(subtitle)}</p>` : ""}</div><figure class="mini-globe country-globe" id="cg"></figure></div>
@@ -106,8 +108,8 @@ try {
       ${card(`Other people from abroad needing protection, living in ${P}`, last(c.hosted.oip), "Counted by UNHCR at the end of {y}, from all countries of origin. A separate group, not added to refugees", "oip")}
       ${card(`Refugees from ${P} living in other countries`, last(c.from.refugees), "Counted by UNHCR at the end of {y}, in all the countries where they live", "refugee")}
       ${card(`Other people from ${P} needing protection, living in other countries`, last(c.from.oip), "Counted by UNHCR at the end of {y}, in all the countries where they live. A separate group", "oip")}
-      ${card(`People forced from home by conflict, still inside ${P} (UNHCR count)`, last(c.internal.idps_unhcr), "People UNHCR protects or assists, counted at the end of {y}")}
-      ${card(`People forced from home by conflict, still inside ${P} (IDMC count)`, last(c.internal.idps_idmc_conflict), "IDMC estimate for the end of {y}. Shown beside UNHCR's count, never added")}
+      ${card(`People forced from home by conflict, still inside ${P} (UNHCR count)`, idpU, `People UNHCR protects or assists, counted at the end of {y}${idpU && idpI ? ". Shown beside IDMC's count, never added" : ""}`, "idp")}
+      ${card(`People forced from home by conflict, still inside ${P} (IDMC count)`, idpI, `IDMC estimate for the end of {y}${idpU && idpI ? ". Shown beside UNHCR's count, never added" : ""}`, "idp")}
     </div>
     <p class="small muted country-key">Each card is a separate count, and the cards are never added together.
       <a href="learn.html#reading-numbers">Reading the numbers</a></p>
