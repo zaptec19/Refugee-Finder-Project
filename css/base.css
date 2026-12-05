@@ -609,6 +609,7 @@ dialog.export { width: min(520px, calc(100vw - 32px)); }
 .country-key { margin: var(--s-3) 0 0; }
 .country-ratio { margin: var(--s-2) 0 0; padding: var(--s-2) var(--s-3); border-left: 3px solid var(--line-strong); color: var(--ink); max-width: 72ch; }
 .country-none { margin: var(--s-2) 0 0; }
+.chart__full { margin: 0 0 var(--s-2); color: var(--muted); }
 /* the country page's "Reading the numbers" link lands on Learn's section below the top bar */
 .learn__panel { scroll-margin-top: calc(var(--topbar-h) + 16px); }
 .plain-list { list-style: none; padding: 0; margin: 0; columns: 2; column-gap: var(--s-8); }
@@ -1932,3 +1933,9 @@ html.sp-sheet .map-standin { z-index: 75; }
 }
 /* "What does this mean?" never breaks across two lines */
 .map-src__about { white-space: nowrap; }
+/* phones: the pill gets its own space above the globe (the globe sits under it, never touching); once the pill has
+   gone the globe takes the room back. Desktop and tablet keep the pill over the globe's top. */
+@media (max-width: 600px) {
+  .home__globe:has(> .globe-hint:not([hidden])) { padding-top: 42px; box-sizing: border-box; }
+  .globe-hint { top: 0; }
+}

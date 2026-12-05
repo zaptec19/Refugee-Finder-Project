@@ -69,6 +69,8 @@ function watch() {
  * @param {HTMLElement} host
  * @param {object} spec
  *   id, title (html), summary (screen-reader text), source (html), note (html, optional)
+ *   fullTitle (text, optional): the exact title when the shown one is shortened; shown in the Data view and
+ *     written as a "Chart" column in the CSV
  *   draw(width) -> Element                       the chart
  *   table: { columns: [{key, label, type: "year"|"num"|"pct"|"text"}], rows: [...] }
  *   csv: { filename, rows: [...objects], columns: [...] }   (defaults from table)
@@ -79,7 +81,7 @@ export function chartBlock(host, spec) {
   watch();
   const id = spec.id || `chart-${++seq}`;
   host.innerHTML = `
-    <figure class="chart" id="${id}">
+    <figure class="chart" id="${id}"${spec.fullTitle ? ` data-full-title="${esc(spec.fullTitle)}"` : ""}>
       <figcaption class="chart__title">${spec.title}</figcaption>
       <div class="chart__tools">
         <div class="seg seg--text" role="group" aria-label="Show as">
@@ -130,7 +132,7 @@ export function chartBlock(host, spec) {
       console.error(e);
       body.innerHTML = `<p class="muted small">This chart could not be drawn. The Data view still works.</p>`;
     }
-    if (!dataEl.hidden) dataEl.innerHTML = tableHTML(spec.table, spec.onTrace);
+    if (!dataEl.hidden) dataEl.innerHTML = fullLine(spec) + tableHTML(spec.table, spec.onTrace);
   };
   fig._redraw = redraw;
   blocks.add(fig);
@@ -148,7 +150,7 @@ export function chartBlock(host, spec) {
     fig.querySelectorAll("[data-view]").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
     body.hidden = data;
     dataEl.hidden = !data;
-    if (data) dataEl.innerHTML = tableHTML(spec.table, spec.onTrace);
+    if (data) dataEl.innerHTML = fullLine(spec) + tableHTML(spec.table, spec.onTrace);
   }));
   dataEl.addEventListener("click", (e) => {
     const t = e.target.closest("[data-row]");
@@ -158,6 +160,9 @@ export function chartBlock(host, spec) {
   fig.querySelector('[data-dl="png"]').addEventListener("click", (e) => downloadPNG(fig, spec, e.currentTarget));
   return fig;
 }
+
+// a shortened title's full wording, above the Data view's table
+const fullLine = (spec) => (spec.fullTitle ? `<p class="chart__full small">Shows: ${esc(spec.fullTitle)}</p>` : "");
 
 export function tableHTML(table, onTrace) {
   if (!table) return "";
@@ -192,7 +197,7 @@ export function downloadCSV(spec) {
     if (c.type === "num") cols.push({ head: `${c.label} (${mode() === "ind" ? "Indian" : "international"} format)`, get: (r) => (r[c.key] == null ? "no data" : fmt(r[c.key])) });
     if (c.type === "pct") cols.push({ head: `${c.label} (formatted)`, get: (r) => (r[c.key] == null ? "no data" : fmtPct(r[c.key])) });
   }
-  const extra = spec.csvExtra || [];
+  const extra = [...(spec.csvExtra || []), ...(spec.fullTitle ? [{ head: "Chart", get: () => spec.fullTitle }] : [])];
   const head = [...cols.map((c) => c.head), ...extra.map((e) => e.head)];
   const lines = [head.map(csvEscape).join(",")];
   for (const r of t.rows) lines.push([...cols.map((c) => c.get(r)), ...extra.map((e) => e.get(r))].map(csvEscape).join(","));

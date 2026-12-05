@@ -32,9 +32,12 @@ const UNHCR_KEYS = new Set(["refugees", "asylum_seekers", "oip", "stateless", "o
 const TYPE = { pair: "Situations", named: "Situations", origin: "Groups", idp: "Internal displacement" };
 
 try {
-  const [c, gloss, meas] = await Promise.all([getJSON(`data/web/country/${encodeURIComponent(iso)}.json`), loadGlossary().catch(() => []),
-    loadMeasures().catch(() => [])]);
+  const [c, gloss, meas, names] = await Promise.all([getJSON(`data/web/country/${encodeURIComponent(iso)}.json`), loadGlossary().catch(() => []),
+    loadMeasures().catch(() => []), getJSON("data/web/names.json").catch(() => ({}))]);
   document.title = `${c.name} · Refugee Finder`;
+  // the name inside a sentence ("hosted in the United States"): the same rule as the situation titles (build_web.py
+  // place(), written to names.json as `p`). Headings that are just the name (the h1) keep the bare name.
+  const P = names[iso]?.n === c.name && names[iso]?.p ? names[iso].p : c.name;
   // plural group names, as content/measures.json writes them ("Stateless people"), in running text
   const M = Object.fromEntries((Array.isArray(meas) ? meas : Object.values(meas || {})).map((m) => [m.id, m]));
   const groupName = (k) => {
@@ -54,7 +57,7 @@ try {
       insideKeys.includes("others_inside") && `others of concern inside ${where} (UNHCR)`].filter(Boolean);
   };
   const subtitle = (() => {
-    const parts = [hostedKeys.length && `people UNHCR counts as living in ${c.name}`, fromKeys.length && `people from ${c.name} counted abroad`];
+    const parts = [hostedKeys.length && `people UNHCR counts as living in ${P}`, fromKeys.length && `people from ${P} counted abroad`];
     const idpSrc = [insideKeys.includes("idps_unhcr") || insideKeys.includes("others_inside") ? "UNHCR" : "",
       insideKeys.includes("idps_idmc_conflict") || flowKeys.length ? "IDMC" : ""].filter(Boolean);
     // IDMC's new displacements alone count movements, not people
@@ -90,8 +93,8 @@ try {
     const h = last(c.hosted[k]), f = last(c.from[k]);
     if (!h || !f || h[0] !== f[0] || h[1] == null || f[1] == null || h[1] <= 0 || f[1] <= 0) return [];
     const tail = " These are different groups, so the two figures are not expected to be close.";
-    if (h[1] >= 50 * f[1]) return [{ text: `{n0} ${noun} from other countries live in ${c.name}, while {n1} ${noun} from ${c.name} live abroad.${tail}`, nums: [h[1], f[1]] }];
-    if (f[1] >= 50 * h[1]) return [{ text: `{n0} ${noun} from ${c.name} live abroad, while {n1} ${noun} from other countries live in ${c.name}.${tail}`, nums: [f[1], h[1]] }];
+    if (h[1] >= 50 * f[1]) return [{ text: `{n0} ${noun} from other countries live in ${P}, while {n1} ${noun} from ${P} live abroad.${tail}`, nums: [h[1], f[1]] }];
+    if (f[1] >= 50 * h[1]) return [{ text: `{n0} ${noun} from ${P} live abroad, while {n1} ${noun} from other countries live in ${P}.${tail}`, nums: [f[1], h[1]] }];
     return [];
   });
   const idmcFlows = flowKeys;
@@ -101,8 +104,8 @@ try {
     <div class="card-grid">
       ${card("Refugees hosted", last(c.hosted.refugees), "year-end total, all origins (UNHCR)", "refugee")}
       ${card("Other people in need of international protection hosted", last(c.hosted.oip), "year-end total, all origins (UNHCR); a separate group, not added to refugees", "oip")}
-      ${card(`Refugees from ${c.name}`, last(c.from.refugees), "year-end total, all host countries (UNHCR)", "refugee")}
-      ${card(`Other people in need of international protection from ${c.name}`, last(c.from.oip), "year-end total, all host countries (UNHCR); a separate group", "oip")}
+      ${card(`Refugees from ${P}`, last(c.from.refugees), "year-end total, all host countries (UNHCR)", "refugee")}
+      ${card(`Other people in need of international protection from ${P}`, last(c.from.oip), "year-end total, all host countries (UNHCR); a separate group", "oip")}
       ${card("IDPs inside, UNHCR", last(c.internal.idps_unhcr), "year-end total")}
       ${card("IDPs inside, IDMC (conflict)", last(c.internal.idps_idmc_conflict), "year-end total, shown beside UNHCR, never added")}
     </div>
@@ -117,7 +120,7 @@ try {
       ${idmcFlows.map((k) => `<div id="flow-${k}"></div>`).join("")}</section>` : ""}
     ${topHTML}
     ${c.demographics !== undefined ? `<section class="learn__section" id="age-sex-wrap"></section>` : ""}
-    <section class="learn__section" id="country-sits"><h2>Situations involving ${esc(c.name)}</h2>
+    <section class="learn__section" id="country-sits"><h2>Situations involving ${esc(P)}</h2>
       ${Object.entries(groups).map(([g, list]) => `<h3 class="sub-h">${esc(g)} (${list.length})</h3><ul class="plain-list">${list.slice(0, 40).map((s) => `<li><a href="situation.html?id=${esc(s.id)}">${esc(s.title)}</a> <span class="small muted tabular">${s.years ? `${s.years[0]} to ${s.years[1]}` : ""}</span></li>`).join("")}</ul>`).join("") || '<p class="muted">No situations.</p>'}
     </section>
     <p class="small muted">${esc(c.notes.hosted)} ${esc(c.notes.from)} ${esc(c.notes.internal)}${c.notes.idmc ? ` ${esc(c.notes.idmc)}` : ""}</p></div>`;
@@ -127,7 +130,7 @@ try {
   // who are the refugees hosted here: age and sex (sums over origins; plain numbers, like the rest of this page)
   const asw = main.querySelector("#age-sex-wrap");
   if (asw) {
-    ageSexBlock(asw, c.demographics, { group: c.demographics?.group || `refugees hosted in ${c.name}`, idBase: `country-${iso.toLowerCase()}` });
+    ageSexBlock(asw, c.demographics, { group: c.demographics?.group || `refugees hosted in ${P}`, idBase: `country-${iso.toLowerCase()}` });
     bindGlossary(asw, Object.values(G));
   }
 
@@ -138,14 +141,18 @@ try {
     const ls = lines(obj);
     const host = document.getElementById(id);
     if (!ls.length) { if (after) host.innerHTML = `<p class="small muted">${esc(after)}</p>`; return; }
-    // the title names exactly the groups drawn
-    const title = esc(titleOf(ls.map((l) => l.k)));
+    // the title names exactly the groups drawn; with more than 3 lines it names the first two and "other groups"
+    // (every other line is one of those), and the full list goes to the Data view, the CSV and the aria-label
+    const ks = ls.map((l) => l.k);
+    const full = titleOf(ks);
+    const title = esc(ks.length > 3 ? titleOf(ks, true) : full);
     const years = [...new Set(ls.flatMap((l) => l.pts.map((p) => p.year)))].sort((a, b) => a - b);
     // list a source only if this chart draws its data
     const srcs = [ls.some((l) => UNHCR_KEYS.has(l.k)) && "UNHCR Refugee Data Finder (2026 release)", ls.some((l) => l.k === "idps_idmc_conflict") && "IDMC GIDD (HDX file of 24 May 2026)"].filter(Boolean);
     chartBlock(host, {
       id: `${iso}-${id}`, filename: `${iso}_${id}`, title, source: `${srcs.length > 1 ? "Sources" : "Source"}: ${srcs.join("; ")}`,
-      summary: `${title}. Lines for ${ls.map((l) => LABEL[l.k] || l.k).join(", ")}.`,
+      fullTitle: ks.length > 3 ? full : "",
+      summary: `${full}. Lines for ${ls.map((l) => LABEL[l.k] || l.k).join(", ")}.`,
       note: "Each line is a separate year-end series; lines are never added together. A series with a single year shows as a dot.",
       draw: (w) => Plot.plot({ ...base(w, 260), marginRight: w < 520 ? 70 : 170, marks: [Plot.ruleY([0], { stroke: "var(--line-strong)" }),
         ...ls.map((l) => Plot.lineY(l.pts, { x: "year", y: "value", stroke: l.color, strokeWidth: 2, strokeDasharray: l.k === "idps_unhcr" ? "4,3" : null })),
@@ -157,16 +164,20 @@ try {
     });
     if (after) host.insertAdjacentHTML("beforeend", `<p class="small muted country-none">${esc(after)}</p>`);
   };
-  block("hosted-chart", (ks) => `${cap(listJoin(ks.map(groupName)))} hosted in ${c.name}`, c.hosted);
+  // the short form: the first two groups drawn, then "and other groups"
+  const shortList = (names) => `${names.slice(0, 2).join(", ")} and other groups`;
+  block("hosted-chart", (ks, short) => `${cap(short ? shortList(ks.map(groupName)) : listJoin(ks.map(groupName)))} hosted in ${P}`, c.hosted);
   // no internal year-end series: say so plainly under the chart (no data is not zero)
   const noInside = insideKeys.length ? ""
-    : flowKeys.length ? `No year-end figures for people displaced inside ${c.name} in UNHCR or IDMC data. This is not the same as zero. IDMC's yearly new displacements are shown below.`
-    : `No internal displacement figures for ${c.name} in UNHCR or IDMC data. This is not the same as zero.`;
-  block("from-chart", (ks) => {
+    : flowKeys.length ? `No year-end figures for people displaced inside ${P} in UNHCR or IDMC data. This is not the same as zero. IDMC's yearly new displacements are shown below.`
+    : `No internal displacement figures for ${P} in UNHCR or IDMC data. This is not the same as zero.`;
+  block("from-chart", (ks, short) => {
     const abroad = ks.filter((k) => ABROAD_KEYS.includes(k)).map(groupName);
-    const inside = ks.some((k) => INSIDE_KEYS.includes(k)) ? insidePhrases(c.name) : [];
+    // the place is named once: after "from X, abroad" the inside part says "the country"
+    const inside = ks.some((k) => INSIDE_KEYS.includes(k)) ? insidePhrases(abroad.length && !short ? "the country" : P) : [];
+    if (short) return `${cap(shortList([...abroad, ...inside]))} from ${P}`;
     if (!abroad.length) return cap(listJoin(inside));
-    return `${cap(listJoin(abroad))} from ${c.name}, abroad${inside.length ? `, and ${listJoin(inside)}` : ""}`;
+    return `${cap(listJoin(abroad))} from ${P}, abroad${inside.length ? `, and ${listJoin(inside)}` : ""}`;
   }, { ...c.from, ...Object.fromEntries(Object.entries(insideSeries).filter(([, v]) => v && v.length)) }, noInside);
 
   // IDMC's yearly new displacements: a bar per year, never on the year-end axis
@@ -181,7 +192,7 @@ try {
     chartBlock(document.getElementById(`flow-${k}`), {
       id: `${iso}-${k}`, filename: `${iso}_${k}`, title: `${title}, ${y0 === y1 ? y0 : `${y0} to ${y1}`}`,
       source: `Source: IDMC GIDD (HDX file of 24 May 2026), new displacements (${word})`,
-      summary: `Bar chart of IDMC new displacements from ${word} in ${c.name}, a yearly count of movements.`,
+      summary: `Bar chart of IDMC new displacements from ${word} in ${P}, a yearly count of movements.`,
       note: "A yearly count of movements, not people. Years without a bar have no figure in IDMC's data.",
       draw: (w) => {
         const b = base(w, 200);
@@ -203,14 +214,17 @@ try {
   // an area India's official map doesn't show separately: the note in place of the mini map (whose figures: the page's)
   const figSrc = ["hosted", "from"].some((g) => Object.values(c[g] || {}).some((v) => v?.some?.(([, x]) => x != null))) ? "UNHCR" : "IDMC";
   const cgNote = NOT_SEPARATE[iso] ? MAP_SOURCE.notSeparate(NOT_SEPARATE[iso], figSrc)
-    : PART_OF[iso] ? MAP_SOURCE.partOf(c.name, PART_OF[iso].name, figSrc)
+    : PART_OF[iso] ? MAP_SOURCE.partOf(P, PART_OF[iso].name, figSrc)
     : NO_SHAPE[iso] ? MAP_SOURCE.noShape(NO_SHAPE[iso], figSrc) : "";
   renderMiniGlobe(document.getElementById("cg"), { origin: iso, hosts: [], originName: NOT_SEPARATE[iso] || c.name, figures: { originRole: "" },
     // click (or Enter/Space) opens the larger map beside the page; the mini map travels into it
     onExpand: (btn) => import("./map-dialog.js").then((m) => m.openCountryMap({ iso, name: NOT_SEPARATE[iso] || c.name, trigger: btn, missingNote: cgNote })),
     missingNote: NOT_SEPARATE[iso] ? MAP_SOURCE.notSeparate(NOT_SEPARATE[iso], figSrc)
-      : PART_OF[iso] ? MAP_SOURCE.partOf(c.name, PART_OF[iso].name, figSrc)
-      : NO_SHAPE[iso] ? MAP_SOURCE.noShape(NO_SHAPE[iso], figSrc) : "" }).catch(() => {});
+      : PART_OF[iso] ? MAP_SOURCE.partOf(P, PART_OF[iso].name, figSrc)
+      : NO_SHAPE[iso] ? MAP_SOURCE.noShape(NO_SHAPE[iso], figSrc) : "" })
+    // the button's name is a sentence: "Open larger map of the United States"
+    .then(() => document.querySelector("#cg .mini-globe__btn")?.setAttribute("aria-label", `Open larger map of ${NOT_SEPARATE[iso] || P}`))
+    .catch(() => {});
 } catch (e) {
   console.error(e);
   main.innerHTML = `<div class="page page--narrow"><div class="empty-state"><h3>No data for this country</h3>
