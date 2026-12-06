@@ -56,13 +56,14 @@ function peak(s) {
   return [mx, s.filter((p) => p.value === mx).map((p) => p.year)];
 }
 
-// Same rule as build_web.py over_time_headline: first year, a turning point (peak or low) if the series turns, latest year.
-// The big dips and peaks the title would skip are named too (build_web.py turns_headline / _turn_candidates), and a run
-// of 5 or more years with no figure between two named points gets a note (gap_note).
-const DIP_SHARE = 0.5, PEAK_RATIO = 1.5, MOVE_SHARE = 0.1, MAX_POINTS = 5, TITLE_MAX = 160, GAP_YEARS = 5;
+// Same rule as build_web.py over_time_headline: the plain title (first year, a turning point, latest year) unless it
+// hides a big swing or links two points across a long gap; then the ends of the biggest hidden swing are named until
+// none is left (hidden_swing), at most 4 points between, about 170 characters at most (swing_headline). A run of 5 or
+// more years with no figure gets a note (gap_note) and is never described as a rise or a fall.
+const SWING_UP = 1.5, SWING_DOWN = 0.5, MOVE_SHARE = 0.1, MAX_MIDDLE = 4, TITLE_MAX = 170, GAP_YEARS = 5;
+const GAP_LEAD = "After a gap in the data, ";
 
-function gapNote(s, years) {
-  const have = new Set(s.map((p) => p.year));
+function gapRuns(have, years) {
   const runs = [];
   for (let k = 0; k + 1 < years.length; k++) {
     const b = years[k + 1];
@@ -71,88 +72,160 @@ function gapNote(s, years) {
       if (have.has(y)) { y++; continue; }
       let z = y;
       while (z + 1 < b && !have.has(z + 1)) z++;
-      if (z - y + 1 >= GAP_YEARS) runs.push(`${y}–${z}`);
+      if (z - y + 1 >= GAP_YEARS) runs.push([y, z]);
       y = z + 1;
     }
   }
+  return runs;
+}
+
+function gapNote(s, years) {
+  const runs = gapRuns(new Set(s.map((p) => p.year)), years).map(([a, b]) => `${a}–${b}`);
   if (!runs.length) return null;
   return `No figures for ${runs.length === 1 ? runs[0] : `${runs.slice(0, -1).join(", ")} or ${runs[runs.length - 1]}`}.`;
 }
 
-function turnCandidates(t, named, top) {
-  const v = (i) => t[i].value;
+const isSwing = (a, b, top) => a > 0 && b > 0 && Math.abs(b - a) >= MOVE_SHARE * top && (b >= SWING_UP * a || b <= SWING_DOWN * a);
+
+function segments(t, pts) {
+  const have = new Set(t.map((p) => p.year));
+  const segs = [[pts[0]]];
+  for (let k = 1; k < pts.length; k++) {
+    if (gapRuns(have, [t[pts[k - 1]].year, t[pts[k]].year]).length) segs.push([pts[k]]);
+    else segs[segs.length - 1].push(pts[k]);
+  }
+  return segs;
+}
+
+const legOf = (x, y) => (y.value > x.value ? "rose" : y.value < x.value ? "fell" : "was back at");
+
+function swingText(subject, t, pts) {
+  const singular = subject.startsWith("Internal displacement");
+  const were = singular ? "was" : "were", they = singular ? "it" : "they";
   const out = [];
-  for (let k = 0; k + 1 < named.length; k++) {
-    const a = named[k], b = named[k + 1];
-    const inner = [];
-    for (let i = a + 1; i < b; i++) if (v(i) > 0) inner.push(i);
-    if (!inner.length) continue;
-    let d = inner[0], p = inner[0];
-    for (const i of inner) { if (v(i) < v(d)) d = i; if (v(i) > v(p)) p = i; }
-    let hi = a;
-    for (let i = a; i < d; i++) if (v(i) > v(hi)) hi = i;
-    if (v(d) <= DIP_SHARE * v(hi) && v(hi) - v(d) >= MOVE_SHARE * top && v(b) - v(d) >= MOVE_SHARE * top) {
-      out.push([[d, ...(hi !== a && v(hi) - v(a) >= MOVE_SHARE * top ? [hi] : [])], v(hi) - v(d)]);
+  let k = 0;
+  segments(t, pts).forEach((seg, si) => {
+    const lead = si === 0 ? subject : `${GAP_LEAD}${they}`;
+    const a = t[seg[0]];
+    if (seg.length === 1) { out.push(`${lead} ${were} {n${k}} in ${a.year}`); k += 1; return; }
+    const b = t[seg[1]];
+    let txt = a.value === b.value ? `${lead} ${were} {n${k}} (${a.year}) and {n${k + 1}} (${b.year})`
+      : `${lead} ${legOf(a, b)} from {n${k}} (${a.year}) to {n${k + 1}} (${b.year})`;
+    k += 2;
+    for (let j = 2; j < seg.length; j++) {
+      const lg = legOf(t[seg[j - 1]], t[seg[j]]);
+      txt += `, ${j === seg.length - 1 ? "then " : ""}${lg}${lg.endsWith("at") ? "" : " to"} {n${k}} (${t[seg[j]].year})`;
+      k += 1;
     }
-    let lo = -1;
-    for (let i = a; i < p; i++) if (v(i) > 0 && (lo < 0 || v(i) < v(lo))) lo = i;
-    if (lo < 0) lo = a;
-    if (v(p) >= PEAK_RATIO * v(lo) && v(p) - v(lo) >= MOVE_SHARE * top && v(p) - v(b) >= MOVE_SHARE * top) {
-      out.push([[p, ...(lo !== a && v(a) - v(lo) >= MOVE_SHARE * top ? [lo] : [])], v(p) - v(lo)]);
+    out.push(txt);
+  });
+  return out.join(". ");
+}
+
+function gapEnds(t) {
+  const out = new Set();
+  for (let a = 0; a + 1 < t.length; a++) {
+    if (t[a + 1].year - t[a].year - 1 >= GAP_YEARS) {
+      // a 0 is never named: the nearest figure above 0 on that side stands for the gap's end
+      for (let i = a; i >= 0; i--) if (t[i].value > 0) { out.add(i); break; }
+      for (let i = a + 1; i < t.length; i++) if (t[i].value > 0) { out.add(i); break; }
     }
   }
   return out;
 }
 
-function chain(subject, pts) {
-  const leg = (x, y) => (y.value > x.value ? "rose" : y.value < x.value ? "fell" : "was back at");
-  let text = `${subject} ${leg(pts[0], pts[1])} from {n0} (${pts[0].year}) to {n1} (${pts[1].year})`;
-  for (let k = 2; k < pts.length; k++) {
-    const lg = leg(pts[k - 1], pts[k]);
-    text += `, ${k === pts.length - 1 ? "then " : ""}${lg}${lg.endsWith("at") ? "" : " to"} {n${k}} (${pts[k].year})`;
+function collapse(t, pts, keep) {
+  for (;;) {
+    let drop = null;
+    for (const seg of segments(t, pts)) {
+      for (let j = 1; j < seg.length - 1; j++) {
+        const i = seg[j];
+        if (!keep.has(i) && legOf(t[seg[j - 1]], t[i]) === legOf(t[i], t[seg[j + 1]])) { drop = i; break; }
+      }
+      if (drop !== null) break;
+    }
+    if (drop === null) return pts;
+    pts = pts.filter((i) => i !== drop);
   }
-  return text;
+}
+
+function oppositeSwing(t, a, b) {
+  const top = Math.max(...t.map((p) => p.value));
+  const up = t[b].value >= t[a].value, down = t[b].value <= t[a].value;
+  let best = null;
+  for (let x = a; x <= b; x++) {
+    for (let y = x + 1; y <= b; y++) {
+      const vx = t[x].value, vy = t[y].value;
+      if (isSwing(vx, vy, top) && ((up && vy < vx) || (down && vy > vx)) && (!best || Math.abs(vy - vx) > best[0])) best = [Math.abs(vy - vx), x, y];
+    }
+  }
+  return best ? [best[1], best[2]] : null;
+}
+
+function hiddenSwing(t, pts) {
+  let best = null;
+  const size = (sw) => Math.abs(t[sw[1]].value - t[sw[0]].value);
+  for (const seg of segments(t, pts)) {
+    for (let k = 0; k + 1 < seg.length; k++) {
+      const sw = oppositeSwing(t, seg[k], seg[k + 1]);
+      if (sw && (!best || size(sw) > size(best))) best = sw;
+    }
+  }
+  return best;
 }
 
 function overTimeHeadline(subject, s) {
-  const h = turnsHeadline(subject, s, overTimeBase(subject, s));
+  const h = swingHeadline(subject, s, overTimeBase(subject, s));
   if (h) { const note = gapNote(s, h.years); if (note) h.gap_note = note; }
   return h;
 }
 
-function turnsHeadline(subject, s, base) {
+function swingHeadline(subject, s, base) {
   if (!base) return base;
   const lead = s.findIndex((p) => p.value > 0);
   const t = lead > 0 ? s.slice(lead) : s;
-  const top = Math.max(...t.map((p) => p.value));
-  let named = base.text.startsWith(`${subject} stayed`) ? [0, t.length - 1] : t.map((p, i) => (base.years.includes(p.year) ? i : -1)).filter((i) => i >= 0);
-  if (!top) return base;
-  const added = [];
-  while (named.length < MAX_POINTS) {
-    let best = null;
-    for (const [add] of turnCandidates(t, named, top).sort((x, y) => y[1] - x[1])) {
-      if (named.length + add.length > MAX_POINTS) continue;
-      const pts = [...named, ...add].sort((x, y) => x - y).map((i) => t[i]);
-      const filled = pts.reduce((x, p, k) => x.replace(`{n${k}}`, p.value.toLocaleString("en-US")), chain(subject, pts));
-      if (filled.length > TITLE_MAX) continue;      // too long: this move is dropped, a smaller one may still fit
-      best = add;
-      break;
+  const last = t.length - 1;
+  const gaps = gapEnds(t);
+  const stayed = base.text.startsWith(`${subject} stayed`);
+  const basePts = t.map((p, i) => (base.years.includes(p.year) ? i : -1)).filter((i) => i >= 0);
+  const longGap = t.some((p, i) => i > 0 && p.year - t[i - 1].year - 1 >= GAP_YEARS);
+  if (stayed || (!longGap && !hiddenSwing(t, basePts))) return base;
+  const keep = new Set([0, last, ...gaps]);
+  const v = (i) => t[i].value;
+  const sorted = (xs) => [...new Set(xs)].sort((x, y) => x - y);
+  let pts = collapse(t, sorted([...basePts, ...keep]), keep);
+  for (let n = 0; n < 40; n++) {      // name the biggest hidden swing's two ends until none is left
+    const sw = hiddenSwing(t, pts);
+    if (!sw) break;
+    pts = collapse(t, sorted([...pts, ...sw]), keep);
+  }
+  const filled = (ps) => ps.reduce((x, i, k) => x.replace(`{n${k}}`, v(i).toLocaleString("en-US")), swingText(subject, t, ps)).split(GAP_LEAD).join("");
+  let limited = null;
+  while (pts.length - 2 > MAX_MIDDLE || filled(pts).length > TITLE_MAX) {
+    const pairs = [];
+    for (const seg of segments(t, pts)) for (let k = 0; k + 1 < seg.length; k++) {
+      const a = seg[k], b = seg[k + 1];
+      if (!keep.has(a) || !keep.has(b)) pairs.push([Math.abs(v(b) - v(a)), a, b]);
     }
-    if (!best) break;
-    named = [...named, ...best].sort((x, y) => x - y);
-    added.push(...best);
+    if (!pairs.length) break;
+    // the smallest swing first; ties as Python's min over (size, a, b)
+    pairs.sort((x, y) => x[0] - y[0] || x[1] - y[1] || x[2] - y[2]);
+    const [, a, b] = pairs[0];
+    limited = pts.length - 2 > MAX_MIDDLE ? "points" : "length";
+    pts = collapse(t, pts.filter((i) => keep.has(i) || (i !== a && i !== b)), keep);
   }
-  if (!added.length) return base;
-  const pts = named.map((i) => t[i]);
-  const out = { text: chain(subject, pts), nums: pts.map((p) => p.value), years: pts.map((p) => p.year) };
-  const dips = [], peaks = [];
-  for (const i of added) {
-    const k = named.indexOf(i);
-    (t[i].value > t[named[k - 1]].value && t[i].value > t[named[k + 1]].value ? peaks : dips).push(t[i].year);
+  const out = { text: swingText(subject, t, pts), nums: pts.map(v), years: pts.map((i) => t[i].year) };
+  const peaks = [], dips = [];
+  for (const seg of segments(t, pts)) {
+    for (let j = 1; j < seg.length - 1; j++) {
+      const i = seg[j], a = seg[j - 1], b = seg[j + 1];
+      if (v(i) > v(a) && v(i) > v(b)) peaks.push(t[i].year);
+      else if (v(i) < v(a) && v(i) < v(b)) dips.push(t[i].year);
+    }
   }
-  dips.sort((x, y) => x - y); peaks.sort((x, y) => x - y);
-  if (dips.length) out.dip = dips.length > 1 ? dips : dips[0];
   if (peaks.length) out.peak = peaks.length > 1 ? peaks : peaks[0];
+  if (dips.length) out.dip = dips.length > 1 ? dips : dips[0];
+  if (limited) out.limited = limited;
   return out;
 }
 
