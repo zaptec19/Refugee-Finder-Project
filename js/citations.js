@@ -174,12 +174,12 @@ export function wireCitations(root, N) {
 
   // arriving with #src-n in the address (a shared link, or back after a jump)
   const m = /^#src-(\d+)$/.exec(location.hash);
-  if (m && document.getElementById(`src-${m[1]}`)) requestAnimationFrame(() => jumpTo(document.getElementById(`src-${m[1]}`), { block: "start" }));
+  if (m && document.getElementById(`src-${m[1]}`)) requestAnimationFrame(() => jumpTo(document.getElementById(`src-${m[1]}`), { block: "start", hold: 4000 }));
 }
 
 /** Scroll an element into view (showing its step at once if it is still waiting to fade in) and highlight it
  *  for about 2 s. Numbered rows land at the top, with a gap under the top bar (their scroll-margin-top). */
-export function jumpTo(el, { block = "center" } = {}) {
+export function jumpTo(el, { block = "center", hold = 0 } = {}) {
   const step = el.closest(".step");
   if (step?.classList.contains("is-hidden")) {
     step.style.transition = "none";
@@ -201,6 +201,18 @@ export function jumpTo(el, { block = "center" } = {}) {
     };
     addEventListener("scrollend", settle, { once: true });
     setTimeout(settle, 1200);
+    // arriving with a #src-n / #lim-n address, the page above is still drawing (charts, maps, citations): keep the
+    // row on its line until the layout stops moving, for at most `hold` ms, and stop as soon as the reader scrolls
+    if (hold) {
+      const off = () => { ro.disconnect(); clearTimeout(t); for (const ev of STOP) removeEventListener(ev, off, true); };
+      const STOP = ["wheel", "touchstart", "pointerdown", "keydown"];
+      const ro = new ResizeObserver(() => {
+        if (Math.abs(el.getBoundingClientRect().top - want()) > 4) el.scrollIntoView({ behavior: "auto", block });
+      });
+      ro.observe(document.body);
+      const t = setTimeout(off, hold);
+      for (const ev of STOP) addEventListener(ev, off, { capture: true, passive: true });
+    }
   }
   if (!el.hasAttribute("tabindex")) el.setAttribute("tabindex", "-1");
   el.focus({ preventScroll: true });

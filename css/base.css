@@ -1282,6 +1282,10 @@ a.cite--missing { color: var(--danger); }
 .cited__ref { line-height: 1.55; overflow-wrap: anywhere; }
 .cited__ref i { font-style: italic; }
 @media (max-width: 860px) { .cited__item { scroll-margin-top: calc(var(--topbar-h) + 48px + var(--s-6, 24px)); } }
+/* limitation rows are jump targets too ("See Limitations" under the over-time title): same landing line */
+.lim { scroll-margin-top: calc(var(--topbar-h) + var(--s-6, 24px)); outline: none; }
+.lim.cite-flash { border-radius: var(--r-card); }
+@media (max-width: 860px) { .lim { scroll-margin-top: calc(var(--topbar-h) + 48px + var(--s-6, 24px)); } }
 @media (max-width: 600px) { .cited__item { grid-template-columns: 2.2em 1fr; padding: var(--s-3, 12px); } }
 /* the item a jump lands on: about 2 s, a cyan glow in dark, a soft tint in light */
 .cite-flash { animation: cite-flash 2s ease-out; border-radius: 6px; }

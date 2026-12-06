@@ -938,12 +938,12 @@ function countChanges(domain) {
 /** "See Limitations" links: open the row's "Show all" if it is folded, then scroll to it and highlight it (as the
  *  citation links do). Arriving with #lim-n in the address does the same. */
 function wireLimitLinks(root) {
-  const go = (id) => {
+  const go = (id, hold = 0) => {
     const row = document.getElementById(id);
     if (!row) return false;
     const fold = row.closest("details");
     if (fold && !fold.open) fold.open = true;
-    jumpTo(row);
+    jumpTo(row, { block: "start", hold });
     return true;
   };
   root.addEventListener("click", (e) => {
@@ -953,7 +953,7 @@ function wireLimitLinks(root) {
     if (go(a.dataset.lim)) history.replaceState(null, "", `#${a.dataset.lim}`);
   });
   const m = /^#(lim-\d+)$/.exec(location.hash);
-  if (m) requestAnimationFrame(() => go(m[1]));
+  if (m) requestAnimationFrame(() => go(m[1], 4000));
 }
 const srcLabel = (id) => (SRC[id] ? SRC[id].short : REFS[id] ? `${REFS[id].authors} (${REFS[id].year})` : id);
 const limSources = (l) => {
@@ -1131,6 +1131,9 @@ function setupRail() {
 /** Steps below the fold fade and rise in the first time they scroll into view (once each). */
 function revealSteps() {
   if (reducedMotion() || !("IntersectionObserver" in window)) return;
+  // arriving at an anchor (#src-n, #lim-n, a step): the page jumps there, so nothing fades in (a fade would move the
+  // target 14 px after it has landed)
+  if (location.hash.length > 1 && document.getElementById(decodeURIComponent(location.hash.slice(1)))) return;
   const vh = window.innerHeight;
   const later = [...document.querySelectorAll(".step")].filter((st) => st.getBoundingClientRect().top > vh * 0.92);
   if (!later.length) return;
