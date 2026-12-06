@@ -58,10 +58,10 @@ function peak(s) {
 
 // Same rule as build_web.py over_time_headline: the plain title (first year, a turning point, latest year) unless it
 // hides a big swing, skips the series high (latest 15%+ below it) or links two points across a long gap; then the ends
-// of the biggest hidden swing are named until none is left (hidden_swing), at most 4 points between and 159
+// of the biggest hidden swing are named until none is left (hidden_swing), at most 4 points between and 190
 // characters (swing_headline, _swing_title). Two or more long gaps: only the latest stretch (_short_form). A run of 5 or
 // more years with no figure gets a note (gap_note) and is never described as a rise or a fall.
-const SWING_UP = 1.5, SWING_DOWN = 0.5, MOVE_SHARE = 0.1, MAX_MIDDLE = 4, TITLE_MAX = 159, GAP_YEARS = 5, HIGH_DROP = 0.85;
+const SWING_UP = 1.5, SWING_DOWN = 0.5, MOVE_SHARE = 0.1, MAX_MIDDLE = 4, TITLE_MAX = 190, GAP_YEARS = 5, HIGH_DROP = 0.85;
 const GAP_LEAD = "After a gap in the data, ";
 
 function gapRuns(have, years) {
@@ -188,10 +188,7 @@ function swingHeadline(subject, s, base) {
   const nGaps = t.filter((p, i) => i > 0 && p.year - t[i - 1].year - 1 >= GAP_YEARS).length;
   if (nGaps >= 2) return shortForm(subject, t);
   const h = swingTitle(subject, t, base);
-  if (nGaps && (!h || h.limited)) {
-    const short = shortForm(subject, t);      // the latest stretch told in full beats a gap title that drops a swing
-    if (short && (!h || (short.years.length > 1 && !short.limited))) return short;
-  }
+  if (nGaps && !h) return shortForm(subject, t);     // one gap: the gap title, unless even its fixed points cannot fit
   return h;
 }
 
@@ -229,7 +226,11 @@ function seriesHigh(t) {
   return hi > 0 && hi < t.length - 1 && t[t.length - 1].value <= HIGH_DROP * t[hi].value ? hi : null;
 }
 
-const fillLen = (h) => h.text.replace(/\{n(\d+)\}/g, (_, i) => h.nums[+i].toLocaleString("en-US")).length;
+const indian = (n) => { const s = String(n); if (s.length <= 3) return s;
+  return s.slice(0, -3).replace(/\B(?=(\d{2})+$)/g, ",") + "," + s.slice(-3); };
+const intl = (n) => String(n).replace(/\B(?=(\d{3})+$)/g, ",");
+// characters filled in, in the longer of the two number formats (Indian can add commas)
+const fillLen = (h) => Math.max(...[intl, indian].map((f) => h.text.replace(/\{n(\d+)\}/g, (_, i) => f(h.nums[+i])).length));
 
 function swingTitle(subject, t, base) {
   const last = t.length - 1;

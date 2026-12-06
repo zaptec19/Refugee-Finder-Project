@@ -1626,6 +1626,7 @@ html.sp-on.sp-narrow .sit__main { grid-column: 1; grid-row: 3; }
 .ev-axis2 text { font-size: 10px; fill: var(--muted); font-family: var(--font-sans); }
 .conf-key { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin: var(--s-2) 0 0; font-size: var(--fs-13); color: var(--muted); }
 .conf-key__item, .conf-key > span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.conf-key > span:not(.conf-key__item) { white-space: normal; min-width: 0; }     /* a long country name wraps on phones */
 .conf-sw { display: inline-block; width: 12px; height: 12px; border-radius: 2px; border: 1px solid var(--line); }
 .conf-sw--war { background: var(--conf-war); }
 .conf-sw--minor { background: var(--conf-minor); }
