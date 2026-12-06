@@ -48,6 +48,16 @@ export function traceContext(S, SRC, MEAS, GLOSS) {
     return `${S.origin_name}, ${pt.year}`;
   }
 
+  // a limitation that explains a change in who is counted goes into exports in full, with its source; the others by title
+  const refOf = (id) => (S.reading || []).find((r) => r.id === id);
+  const limLine = (l) => {
+    if (!l.explains_change) return l.text;
+    const detail = (l.detail || "").replace(/\{n(\d+)\}/g, (_, k) => fmt(l.nums[+k]));
+    const srcs = (l.source_ids || []).map(refOf).filter(Boolean).map((r) => `${r.authors} (${r.year}), ${r.title}`);
+    return `${l.text}. ${detail}${srcs.length ? ` Source: ${srcs.join("; ")}.` : ""}`;
+  };
+  const limRefs = S.limitations.filter((l) => l.explains_change).flatMap((l) => (l.source_ids || []).map(refOf)).filter((r) => r?.csl).map((r) => r.csl);
+
   function itemFromPoint(pt) {
     const src = SRC[pt.source_id] || {};
     const where = pt.place || place();
@@ -57,7 +67,8 @@ export function traceContext(S, SRC, MEAS, GLOSS) {
       definition: MEAS[pt.measure_id]?.plain || "", source_id: pt.source_id, source_short: src.short,
       source_label: `${src.short || ""} ${src.release?.match(/\d{4}/)?.[0] || ""}`.trim(), release: src.release, raw_ref: pt.raw_ref,
       note: "", situation_id: S.id, situation_title: S.title, csl: src.csl,
-      cite_detail: citeDetail(pt), limitations: S.limitations.map((l) => l.text),
+      cite_detail: citeDetail(pt), limitations: S.limitations.map(limLine),
+      ...(limRefs.length ? { csls: limRefs } : {}),
     };
   }
 

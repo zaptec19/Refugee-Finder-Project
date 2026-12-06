@@ -17,7 +17,7 @@ import { traceContext, openTrace as openTraceIn, linkNumbers, LABEL } from "./tr
 import { pin, syncPins } from "./collection.js";
 import { cite, referenceList, loadCiteEngine } from "./cite.js";
 import { REVIEW, reviewNote, unverifiedTag } from "./review.js";
-import { citeNumbering, markerHTML, citedListHTML, fillCitations, wireCitations } from "./citations.js";
+import { citeNumbering, markerHTML, citedListHTML, fillCitations, wireCitations, jumpTo } from "./citations.js";
 
 export const STEPS = [
   ["brief", "Brief"], ["key_numbers", "Key numbers"], ["over_time", "Over time"],
@@ -121,6 +121,7 @@ async function main() {
   wirePins(mainEl);
   syncPins(mainEl);
   wireCitations(mainEl, CITES);
+  wireLimitLinks(mainEl);
   setupRail();
 
   const hosts = s.type === "named" ? s.hosts : s.host_iso3 ? [s.host_iso3] : [];
@@ -368,11 +369,15 @@ function overTime(el) {
   const conf = conflictBands(conflictYears, domain);
   const single = lines.length === 1;
   const title = S.headlines?.over_time ? fillTemplate(S.headlines.over_time) : esc(S.title);
+  const gapNote = S.headlines?.over_time?.gap_note;
+  const counts = countChanges(domain);
   const host = document.createElement("div");
   el.append(host);
   chartBlock(host, {
-    id: `${S.id}-over-time`, filename: `${S.id}_over_time`, title, titleNote: S.headlines?.over_time?.gap_note,
-    summary: `${plainTitle(S.headlines?.over_time || S.title)}.${S.headlines?.over_time?.gap_note ? ` ${S.headlines.over_time.gap_note}` : ""} Line chart of ${lines.map((l) => l.label).join(" and ")}, ${domain[0]} to ${domain[1]}.`,
+    id: `${S.id}-over-time`, filename: `${S.id}_over_time`, title,
+    titleNote: [gapNote, ...counts.map((c) => ({ cls: "chart__title-note--count",
+      html: `Who is counted changed in ${c.year}. <a href="#${c.id}" class="lim-link" data-lim="${c.id}">See Limitations</a>.` }))],
+    summary: `${plainTitle(S.headlines?.over_time || S.title)}.${gapNote ? ` ${gapNote}` : ""}${counts.map((c) => ` Who is counted changed in ${c.year}.`).join("")} Line chart of ${lines.map((l) => l.label).join(" and ")}, ${domain[0]} to ${domain[1]}.`,
     source: sourceLine(lines.flatMap((l) => l.pts.map((p) => p.source_id)), conflictYears.length ? "Conflict years: UCDP/PRIO Armed Conflict Dataset v26.1" : ""),
     pin: { key: `chart:${S.id}:over_time` },
     draw: (w) => {
@@ -383,6 +388,11 @@ function overTime(el) {
         ...(conf.bands.length ? [Plot.rect(conf.bands, { x1: "x1", x2: "x2", fill: (d) => (d.war ? "var(--conf-war)" : "var(--conf-minor)"), title: "title", className: "conf-bands" })] : []),
         // each event's year: a faint dotted line through the chart, down to its marker under the axis
         ...evs.map((e) => Plot.ruleX([e.y], { stroke: "var(--line-strong)", strokeOpacity: 0.5, strokeDasharray: "2,3", insetBottom: -MARGIN.bottom, className: `ev-rule-${e.i}` })),
+        // a change in who is counted (a team limitation with explains_change): a thin dotted line at the year, labelled
+        ...counts.flatMap((c) => [
+          Plot.ruleX([c.year], { stroke: "var(--muted)", strokeWidth: 1, strokeDasharray: "1,3", className: "count-rule" }),
+          Plot.text([c.year], { x: (d) => d, frameAnchor: "top", text: () => "Counting change", textAnchor: "end", dx: -4, dy: 2,
+            lineAnchor: "top", fill: "var(--muted)", fontSize: 11, className: "count-label" })]),
         Plot.ruleY([0], { stroke: "var(--line-strong)" }),
         ...(single ? [Plot.areaY(gapped(lines[0].pts), { x: "year", y1: 0, y2: "value", fill: lines[0].color, fillOpacity: 0.14, curve: "linear" })] : []),
         ...lines.map((l) => Plot.lineY(gapped(l.pts), { x: "year", y: "value", stroke: l.color, strokeWidth: 2, strokeDasharray: l.dash || null })),
@@ -917,6 +927,34 @@ function otherAngles(el) {
 }
 
 // =================================================================== 10 limitations
+/** Team limitations that explain a change in who is counted (explains_change: [y1, y2]) inside the over-time chart's
+ *  years: { year: y2, id: the limitation row's id }. */
+function countChanges(domain) {
+  const ys = S.headlines?.over_time?.years?.length ? S.headlines.over_time.years : domain;
+  return S.limitations.map((l, i) => ({ l, i })).filter(({ l }) => l.explains_change && !l.auto
+    && l.explains_change[0] >= ys[0] && l.explains_change[1] <= ys[ys.length - 1])
+    .map(({ l, i }) => ({ year: l.explains_change[1], id: `lim-${i + 1}` }));
+}
+/** "See Limitations" links: open the row's "Show all" if it is folded, then scroll to it and highlight it (as the
+ *  citation links do). Arriving with #lim-n in the address does the same. */
+function wireLimitLinks(root) {
+  const go = (id) => {
+    const row = document.getElementById(id);
+    if (!row) return false;
+    const fold = row.closest("details");
+    if (fold && !fold.open) fold.open = true;
+    jumpTo(row);
+    return true;
+  };
+  root.addEventListener("click", (e) => {
+    const a = e.target.closest("a.lim-link[data-lim]");
+    if (!a || e.metaKey || e.ctrlKey || e.shiftKey || e.button === 1) return;
+    e.preventDefault();
+    if (go(a.dataset.lim)) history.replaceState(null, "", `#${a.dataset.lim}`);
+  });
+  const m = /^#(lim-\d+)$/.exec(location.hash);
+  if (m) requestAnimationFrame(() => go(m[1]));
+}
 const srcLabel = (id) => (SRC[id] ? SRC[id].short : REFS[id] ? `${REFS[id].authors} (${REFS[id].year})` : id);
 const limSources = (l) => {
   const ids = l.source_ids || (l.source_id ? [l.source_id] : []);
@@ -936,7 +974,7 @@ function limitationsHTML() {
   const hasDemo = S.demographics !== undefined && S.type !== "idp";
   const item = (l) => {
     const g = limGroup(l.kind);
-    return `<li class="lim">${limIcon(g)}
+    return `<li class="lim" id="lim-${S.limitations.indexOf(l) + 1}">${limIcon(g)}
       <div><div class="lim__text">${esc(l.text)}</div><div class="lim__detail muted">${fillTemplate({ text: l.detail || "", nums: l.nums, pcts: l.pcts })}</div>
       ${limSources(l)}${l.link === "age-sex" && hasDemo ? `<a class="small lim__link" href="#age-sex">See the age and sex breakdown &rsaquo;</a>` : ""}${reviewNote(l.to_check)}</div></li>`;
   };
@@ -1015,7 +1053,7 @@ function wirePins(root) {
     const fig = b.closest("figure");
     // the title as read: no screen-reader-only words from the number links; a note under it joins as its own sentence
     const cap = fig.querySelector(".chart__title").cloneNode(true);
-    cap.querySelectorAll(".sr-only").forEach((x) => x.remove());
+    cap.querySelectorAll(".sr-only, .chart__title-note--count").forEach((x) => x.remove());
     const note = cap.querySelector(".chart__title-note");
     note?.remove();
     const title = `${cap.textContent.trim()}${note ? `. ${note.textContent.trim()}` : ""}`;

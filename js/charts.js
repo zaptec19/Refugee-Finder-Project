@@ -82,7 +82,8 @@ function watch() {
  * @param {HTMLElement} host
  * @param {object} spec
  *   id, title (html), summary (screen-reader text), source (html), note (html, optional)
- *   titleNote (text, optional): a short line right under the title, e.g. "No figures for 1979–1990."
+ *   titleNote (text, or a list, optional): short lines right under the title, one per line, e.g. "No figures for
+ *     1979–1990."; a list item can be { html, cls } for a line with a link
  *   fullTitle (text, optional): the exact title when the shown one is shortened; shown in the Data view and
  *     written as a "Chart" column in the CSV
  *   draw(width) -> Element                       the chart
@@ -91,12 +92,16 @@ function watch() {
  *   onTrace(row) (optional): numbers in the Data view open the source trace
  *   pin: { key, item } (optional)
  */
+const titleNotes = (n) => [].concat(n || []).filter(Boolean).map((x) => typeof x === "string"
+  ? `<span class="chart__title-note">${esc(x)}</span>`
+  : `<span class="chart__title-note${x.cls ? ` ${x.cls}` : ""}">${x.html}</span>`).join("");
+
 export function chartBlock(host, spec) {
   watch();
   const id = spec.id || `chart-${++seq}`;
   host.innerHTML = `
     <figure class="chart" id="${id}"${spec.fullTitle ? ` data-full-title="${esc(spec.fullTitle)}"` : ""}>
-      <figcaption class="chart__title">${spec.title}${spec.titleNote ? `<span class="chart__title-note">${esc(spec.titleNote)}</span>` : ""}</figcaption>
+      <figcaption class="chart__title">${spec.title}${titleNotes(spec.titleNote)}</figcaption>
       <div class="chart__tools">
         <div class="seg seg--text" role="group" aria-label="Show as">
           <button type="button" data-view="chart" aria-pressed="true">${icon("chart", { size: 14 })} Chart</button>

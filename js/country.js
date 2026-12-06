@@ -182,6 +182,17 @@ try {
     return `${cap(listJoin(abroad))} from ${P} living abroad${inside.length ? `, and ${listJoin(inside)}` : ""}`;
   }, { ...c.from, ...Object.fromEntries(Object.entries(insideSeries).filter(([, v]) => v && v.length)) }, noInside);
 
+  // a change in who is counted (a team limitation on a pair page, explains_change): a short note under the chart that
+  // draws that pair, with its source (country pages have no Limitations section)
+  for (const n of c.chart_notes || []) {
+    const host = document.getElementById(n.chart === "hosted" ? "hosted-chart" : "from-chart");
+    if (!host?.querySelector(".chart")) continue;
+    const src = (n.sources || []).map((r) => (r.url ? `<a href="${esc(r.url)}">${esc(r.label)}</a>` : esc(r.label))).join("; ");
+    host.insertAdjacentHTML("beforeend", `<p class="small country-count-note" data-count-change="${n.years.join("-")}">
+      <strong>${esc(n.text)}.</strong> ${esc(n.detail)}${src ? ` Source: ${src}.` : ""}
+      <a href="situation.html?id=${esc(n.situation_id)}#limitations">More on this</a></p>`);
+  }
+
   // IDMC's yearly new displacements: a bar per year, never on the year-end axis
   const FLOW = { idmc_conflict_new: ["New displacements from conflict and violence (IDMC)", C.idp, "conflict"],
     idmc_disaster_new: ["New displacements from disasters (IDMC)", C.context, "disaster"] };

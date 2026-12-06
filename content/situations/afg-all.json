@@ -1,0 +1,20 @@
+{
+  "limitations": [
+    {
+      "kind": "pattern",
+      "text": "From 2007, Pakistan's figure includes Afghans outside refugee villages",
+      "detail": "UNHCR's 2007 Statistical Yearbook says that once the Government of Pakistan finished registering Afghans in 2007, registered Afghans living outside refugee villages were counted as people in a refugee-like situation. UNHCR's refugee figure includes that group, so the jump between 2006 and 2007 comes with a change in who is counted (Statistical Annex, Table 1, note 14, p. 67).",
+      "source_ids": [
+        "unhcr-yearbook-2007"
+      ],
+      "explains_change": [
+        2006,
+        2007
+      ],
+      "host_change": "PAK"
+    }
+  ],
+  "reading": [
+    "unhcr-yearbook-2007"
+  ]
+}

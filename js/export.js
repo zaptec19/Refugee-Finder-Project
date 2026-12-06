@@ -34,6 +34,7 @@ export async function rowsFor(list, opts) {
     definition: i.definition || "",
     original_row: i.raw_ref || "",
     situation: i.situation_title || "",
+    limitations: (i.limitations || []).join(" | "),
   })));
 }
 
@@ -114,7 +115,7 @@ async function toCSV(list, opts) {
   const Papa = (await import(PAPA)).default;
   const rows = await rowsFor(list, opts);
   const cols = ["kind", "number", "number_shown", "unit", "what_it_measures", "where_they_live", "year", "source", "dataset_release",
-    "my_note", "citation", ...(opts.defs ? ["definition"] : []), "original_row", "situation"];
+    "my_note", "citation", ...(opts.defs ? ["definition"] : []), "original_row", "situation", "limitations"];
   const csv = Papa.unparse(rows.map((r) => ({ ...r, number: r.number ?? "" })), { columns: cols });
   const name = `my-collection-${stamp()}.csv`;
   save(new Blob([`﻿${csv}\n`], { type: "text/csv;charset=utf-8" }), name);
