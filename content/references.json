@@ -666,5 +666,33 @@
       "title": "Bangladesh: Rohingya humanitarian crisis joint response plan, January 2025 – December 2026",
       "URL": "https://reliefweb.int/report/bangladesh/bangladesh-rohingya-humanitarian-crisis-joint-response-plan-january-2025-december-2026"
     }
+  },
+  {
+    "id": "unhcr-yearbook-2007",
+    "type": "report",
+    "authors": "UNHCR",
+    "year": 2008,
+    "title": "UNHCR Statistical Yearbook 2007: Trends in displacement, protection and solutions",
+    "csl": {
+      "id": "unhcr-yearbook-2007",
+      "type": "report",
+      "author": [
+        {
+          "literal": "UNHCR"
+        }
+      ],
+      "issued": {
+        "date-parts": [
+          [
+            2008,
+            12,
+            31
+          ]
+        ]
+      },
+      "title": "UNHCR Statistical Yearbook 2007: Trends in displacement, protection and solutions",
+      "publisher": "UNHCR",
+      "URL": "https://www.unhcr.org/us/publications/unhcr-statistical-yearbook-2007"
+    }
   }
 ]
