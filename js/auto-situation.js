@@ -57,10 +57,11 @@ function peak(s) {
 }
 
 // Same rule as build_web.py over_time_headline: the plain title (first year, a turning point, latest year) unless it
-// hides a big swing or links two points across a long gap; then the ends of the biggest hidden swing are named until
-// none is left (hidden_swing), at most 4 points between, about 170 characters at most (swing_headline). A run of 5 or
+// hides a big swing, skips the series high (latest 15%+ below it) or links two points across a long gap; then the ends
+// of the biggest hidden swing are named until none is left (hidden_swing), at most 4 points between and 159
+// characters (swing_headline, _swing_title). Two or more long gaps: only the latest stretch (_short_form). A run of 5 or
 // more years with no figure gets a note (gap_note) and is never described as a rise or a fall.
-const SWING_UP = 1.5, SWING_DOWN = 0.5, MOVE_SHARE = 0.1, MAX_MIDDLE = 4, TITLE_MAX = 170, GAP_YEARS = 5;
+const SWING_UP = 1.5, SWING_DOWN = 0.5, MOVE_SHARE = 0.1, MAX_MIDDLE = 4, TITLE_MAX = 159, GAP_YEARS = 5, HIGH_DROP = 0.85;
 const GAP_LEAD = "After a gap in the data, ";
 
 function gapRuns(have, years) {
@@ -99,7 +100,7 @@ function segments(t, pts) {
 
 const legOf = (x, y) => (y.value > x.value ? "rose" : y.value < x.value ? "fell" : "was back at");
 
-function swingText(subject, t, pts) {
+function swingText(subject, t, pts, then = true) {
   const singular = subject.startsWith("Internal displacement");
   const were = singular ? "was" : "were", they = singular ? "it" : "they";
   const out = [];
@@ -114,7 +115,7 @@ function swingText(subject, t, pts) {
     k += 2;
     for (let j = 2; j < seg.length; j++) {
       const lg = legOf(t[seg[j - 1]], t[seg[j]]);
-      txt += `, ${j === seg.length - 1 ? "then " : ""}${lg}${lg.endsWith("at") ? "" : " to"} {n${k}} (${t[seg[j]].year})`;
+      txt += `, ${then && j === seg.length - 1 ? "then " : ""}${lg}${lg.endsWith("at") ? "" : " to"} {n${k}} (${t[seg[j]].year})`;
       k += 1;
     }
     out.push(txt);
@@ -176,7 +177,7 @@ function hiddenSwing(t, pts) {
 
 function overTimeHeadline(subject, s) {
   const h = swingHeadline(subject, s, overTimeBase(subject, s));
-  if (h) { const note = gapNote(s, h.years); if (note) h.gap_note = note; }
+  if (h && !h.gap_note) { const note = gapNote(s, h.years); if (note) h.gap_note = note; }
   return h;
 }
 
@@ -184,13 +185,64 @@ function swingHeadline(subject, s, base) {
   if (!base) return base;
   const lead = s.findIndex((p) => p.value > 0);
   const t = lead > 0 ? s.slice(lead) : s;
+  const nGaps = t.filter((p, i) => i > 0 && p.year - t[i - 1].year - 1 >= GAP_YEARS).length;
+  if (nGaps >= 2) return shortForm(subject, t);
+  const h = swingTitle(subject, t, base);
+  if (nGaps && (!h || h.limited)) {
+    const short = shortForm(subject, t);      // the latest stretch told in full beats a gap title that drops a swing
+    if (short && (!h || (short.years.length > 1 && !short.limited))) return short;
+  }
+  return h;
+}
+
+function shortForm(subject, t) {
+  const cuts = [0];
+  t.forEach((p, i) => { if (i > 0 && p.year - t[i - 1].year - 1 >= GAP_YEARS) cuts.push(i); });
+  cuts.push(t.length);
+  let k = -1;
+  for (let j = 0; j + 1 < cuts.length; j++) if (t.slice(cuts[j], cuts[j + 1]).some((p) => p.value > 0)) k = j;
+  let lead = cuts[k];
+  while (t[lead].value <= 0) lead++;
+  const st = t.slice(lead, cuts[k + 1]);
+  const earlier = t.slice(0, lead).filter((p) => p.value > 0).map((p) => p.year);
+  let note = !earlier.length ? "" : earlier.length === 1 ? `Before ${st[0].year}, a figure only for ${earlier[0]}.`
+    : `Figures for some years from ${earlier[0]} to ${earlier[earlier.length - 1]}.`;
+  if (cuts[k + 1] < t.length) note += `${note ? " " : ""}From ${t[cuts[k + 1]].year} the figures are 0.`;
+  let h;
+  if (st.length === 1) {
+    const were = subject.startsWith("Internal displacement") ? "was" : "were";
+    h = { text: `${subject} ${were} {n0} in ${st[0].year}`, nums: [st[0].value], years: [st[0].year] };
+  } else {
+    const base = overTimeBase(subject, st);
+    const x = base ? swingTitle(subject, st, base) : null;
+    if (!x) return null;
+    h = { ...x };
+  }
+  h.gap_note = note;
+  h.short_form = st[0].year;
+  return h;
+}
+
+function seriesHigh(t) {
+  let hi = 0;
+  t.forEach((p, i) => { if (p.value > t[hi].value) hi = i; });
+  return hi > 0 && hi < t.length - 1 && t[t.length - 1].value <= HIGH_DROP * t[hi].value ? hi : null;
+}
+
+const fillLen = (h) => h.text.replace(/\{n(\d+)\}/g, (_, i) => h.nums[+i].toLocaleString("en-US")).length;
+
+function swingTitle(subject, t, base) {
   const last = t.length - 1;
   const gaps = gapEnds(t);
+  const high = seriesHigh(t);
   const stayed = base.text.startsWith(`${subject} stayed`);
-  const basePts = t.map((p, i) => (base.years.includes(p.year) ? i : -1)).filter((i) => i >= 0);
+  let basePts = t.map((p, i) => (base.years.includes(p.year) ? i : -1)).filter((i) => i >= 0);
   const longGap = t.some((p, i) => i > 0 && p.year - t[i - 1].year - 1 >= GAP_YEARS);
-  if (stayed || (!longGap && !hiddenSwing(t, basePts))) return base;
-  const keep = new Set([0, last, ...gaps]);
+  const plainLen = fillLen(base);
+  if (stayed && plainLen <= TITLE_MAX) return base;
+  if (!stayed && !longGap && !hiddenSwing(t, basePts) && (high === null || basePts.includes(high)) && plainLen <= TITLE_MAX) return base;
+  if (stayed) basePts = [0, last];
+  const keep = new Set([0, last, ...gaps, ...(high !== null ? [high] : [])]);
   const v = (i) => t[i].value;
   const sorted = (xs) => [...new Set(xs)].sort((x, y) => x - y);
   let pts = collapse(t, sorted([...basePts, ...keep]), keep);
@@ -199,22 +251,26 @@ function swingHeadline(subject, s, base) {
     if (!sw) break;
     pts = collapse(t, sorted([...pts, ...sw]), keep);
   }
-  const filled = (ps) => ps.reduce((x, i, k) => x.replace(`{n${k}}`, v(i).toLocaleString("en-US")), swingText(subject, t, ps)).split(GAP_LEAD).join("");
-  let limited = null;
-  while (pts.length - 2 > MAX_MIDDLE || filled(pts).length > TITLE_MAX) {
+  const size = (ps, then) => fillLen({ text: swingText(subject, t, ps, then), nums: ps.map(v) });
+  let limited = null, then = true;
+  for (;;) {
+    if (pts.length - 2 <= MAX_MIDDLE) {
+      if (size(pts, true) <= TITLE_MAX) { then = true; break; }
+      if (size(pts, false) <= TITLE_MAX) { then = false; break; }
+    }
     const pairs = [];
     for (const seg of segments(t, pts)) for (let k = 0; k + 1 < seg.length; k++) {
       const a = seg[k], b = seg[k + 1];
       if (!keep.has(a) || !keep.has(b)) pairs.push([Math.abs(v(b) - v(a)), a, b]);
     }
-    if (!pairs.length) break;
+    if (!pairs.length) return null;
     // the smallest swing first; ties as Python's min over (size, a, b)
     pairs.sort((x, y) => x[0] - y[0] || x[1] - y[1] || x[2] - y[2]);
     const [, a, b] = pairs[0];
     limited = pts.length - 2 > MAX_MIDDLE ? "points" : "length";
     pts = collapse(t, pts.filter((i) => keep.has(i) || (i !== a && i !== b)), keep);
   }
-  const out = { text: swingText(subject, t, pts), nums: pts.map(v), years: pts.map((i) => t[i].year) };
+  const out = { text: swingText(subject, t, pts, then), nums: pts.map(v), years: pts.map((i) => t[i].year) };
   const peaks = [], dips = [];
   for (const seg of segments(t, pts)) {
     for (let j = 1; j < seg.length - 1; j++) {
