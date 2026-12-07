@@ -82,8 +82,9 @@ function gapRuns(have, years) {
   return runs;
 }
 
-function gapNote(s, years) {
-  const runs = gapRuns(new Set(s.map((p) => p.year)), years).map(([a, b]) => `${a}–${b}`);
+function gapNote(s, years, zeros = new Set()) {
+  // a UNHCR 0 year has a row: it gets its own note, so "No figures for" lists only years with no row at all
+  const runs = gapRuns(new Set([...s.map((p) => p.year), ...zeros]), years).map(([a, b]) => `${a}–${b}`);
   if (!runs.length) return null;
   return `No figures for ${runs.length === 1 ? runs[0] : `${runs.slice(0, -1).join(", ")} or ${runs[runs.length - 1]}`}.`;
 }
@@ -103,13 +104,19 @@ function segments(t, pts) {
 const tiny = (x, y) => Math.abs(y - x) < TINY_STEP * Math.max(x, y, 1);
 const legOf = (x, y) => (y.value > x.value ? "rose" : y.value < x.value ? "fell" : "was back at");
 
-function swingText(subject, t, pts, then = true) {
+// a real gap: 5+ years between points a and b with no row at all (UNHCR 0 years have a row)
+const rowBreak = (t, a, b, zeros) => gapRuns(new Set([...t.map((p) => p.year), ...zeros]), [t[a].year, t[b].year]).length > 0;
+
+function swingText(subject, t, pts, then = true, zeros = new Set()) {
   const singular = subject.startsWith("Internal displacement");
   const were = singular ? "was" : "were", they = singular ? "it" : "they";
   const out = [];
   let k = 0;
-  segments(t, pts).forEach((seg, si) => {
-    const lead = si === 0 ? subject : `${GAP_LEAD}${they}`;
+  const segs = segments(t, pts);
+  segs.forEach((seg, si) => {
+    // across a real gap "After a gap in the data, they …"; across UNHCR 0s just a new sentence ("They …")
+    const lead = si === 0 ? subject : rowBreak(t, segs[si - 1][segs[si - 1].length - 1], seg[0], zeros) ? `${GAP_LEAD}${they}`
+      : they[0].toUpperCase() + they.slice(1);
     const a = t[seg[0]];
     if (seg.length === 1) { out.push(`${lead} ${were} {n${k}} in ${a.year}`); k += 1; return; }
     const b = t[seg[1]];
@@ -185,23 +192,56 @@ function hiddenSwing(t, pts) {
   return best;
 }
 
-function overTimeHeadline(subject, s) {
-  const h = swingHeadline(subject, s, overTimeBase(subject, s));
-  if (h && !h.gap_note) { const note = gapNote(s, h.years); if (note) h.gap_note = note; }
+// a UNHCR 0: "0 or not reported (UNHCR doesn't distinguish)", so a title never names it as a low or an end
+const unhcrZero = (p) => p.value === 0 && String(p.source_id || "").startsWith("unhcr");
+
+function yearRuns(years) {
+  const runs = [];
+  for (const y of [...years].sort((a, b) => a - b)) {
+    if (runs.length && y === runs[runs.length - 1][1] + 1) runs[runs.length - 1][1] = y;
+    else runs.push([y, y]);
+  }
+  const parts = runs.map(([a, b]) => (b > a ? `${a}–${b}` : `${a}`));
+  return parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`;
+}
+
+function overTimeHeadline(subject, s0) {
+  // UNHCR 0s are left out of the title like missing years and get their own note
+  const zeros = new Set(s0.filter(unhcrZero).map((p) => p.year));
+  const s = s0.filter((p) => !zeros.has(p.year));
+  let h = swingHeadline(subject, s, overTimeBase(subject, s), zeros);
+  if (!h && zeros.size) {
+    const pos = s.filter((p) => p.value > 0);
+    if (pos.length === 1 && [...zeros].some((y) => y > pos[0].year)) {
+      const were = subject.startsWith("Internal displacement") ? "was" : "were";
+      h = { text: `${subject} ${were} {n0} in ${pos[0].year}`, nums: [pos[0].value], years: [pos[0].year] };
+    }
+  }
+  if (h && !h.gap_note) { const note = gapNote(s, h.years, zeros); if (note) h.gap_note = note; }
+  if (h && zeros.size) {
+    const ys = [...zeros].filter((y) => y > h.years[0]);
+    if (ys.length) h.zero_note = `UNHCR shows 0 or no report for ${yearRuns(ys)}.`;
+  }
   return h;
 }
 
-function swingHeadline(subject, s, base) {
+function swingHeadline(subject, s, base, zeros = new Set()) {
   if (!base) return base;
   const lead = s.findIndex((p) => p.value > 0);
   const t = lead > 0 ? s.slice(lead) : s;
-  const nGaps = t.filter((p, i) => i > 0 && p.year - t[i - 1].year - 1 >= GAP_YEARS).length;
-  const small = smallFirst(subject, t);
+  const nGaps = rowGaps(t, zeros);     // a run of UNHCR 0s is not a gap here: only years with no row decide the short form
+  const small = smallFirst(subject, t, zeros);
   if (small) return small;
-  if (nGaps >= 2) return shortForm(subject, t);
-  const h = swingTitle(subject, t, base);
-  if (nGaps && !h) return shortForm(subject, t);     // one gap: the gap title, unless even its fixed points cannot fit
+  if (nGaps >= 2) return shortForm(subject, t, zeros);
+  const h = swingTitle(subject, t, base, zeros);
+  if (nGaps && !h) return shortForm(subject, t, zeros);     // one gap: the gap title, unless even its fixed points cannot fit
   return h;
+}
+
+function rowGaps(t, zeros = new Set()) {
+  let n = 0;
+  for (let i = 0; i + 1 < t.length; i++) if (rowBreak(t, i, i + 1, zeros)) n++;
+  return n;
 }
 
 function smallSpan(ys) {
@@ -212,7 +252,7 @@ function smallSpan(ys) {
 
 // small figures before a long gap don't use up the title: the title starts after the latest gap before which every
 // figure is under SMALL_SHARE of the series high, and the gap note says what was left out
-function smallFirst(subject, t) {
+function smallFirst(subject, t, zeros = new Set()) {
   const top = Math.max(...t.map((p) => p.value));
   let cut = 0;
   t.forEach((p, i) => {
@@ -223,22 +263,21 @@ function smallFirst(subject, t) {
   const first = rest.findIndex((p) => p.value > 0);
   if (first < 0) return null;
   rest = rest.slice(first);
-  const gaps = rest.filter((p, i) => i > 0 && p.year - rest[i - 1].year - 1 >= GAP_YEARS).length;
-  if (rest.length < 2 || gaps >= 2) return null;
+  if (rest.length < 2 || rowGaps(rest, zeros) >= 2) return null;
   const base = overTimeBase(subject, rest);
-  const x = base ? swingTitle(subject, rest, base) : null;
+  const x = base ? swingTitle(subject, rest, base, zeros) : null;
   if (!x) return null;
   const h = { ...x };
   const left = t.slice(0, cut + first).filter((p) => p.value > 0).map((p) => p.year);
-  const more = gapNote(rest, h.years);
+  const more = gapNote(rest, h.years, zeros);
   h.gap_note = `Before ${rest[0].year}, ${smallSpan(left)}.${more ? ` ${more}` : ""}`;
   h.small_before = rest[0].year;
   return h;
 }
 
-function shortForm(subject, t) {
+function shortForm(subject, t, zeros = new Set()) {
   const cuts = [0];
-  t.forEach((p, i) => { if (i > 0 && p.year - t[i - 1].year - 1 >= GAP_YEARS) cuts.push(i); });
+  t.forEach((p, i) => { if (i > 0 && rowBreak(t, i - 1, i, zeros)) cuts.push(i); });
   cuts.push(t.length);
   let k = -1;
   for (let j = 0; j + 1 < cuts.length; j++) if (t.slice(cuts[j], cuts[j + 1]).some((p) => p.value > 0)) k = j;
@@ -255,7 +294,7 @@ function shortForm(subject, t) {
     h = { text: `${subject} ${were} {n0} in ${st[0].year}`, nums: [st[0].value], years: [st[0].year] };
   } else {
     const base = overTimeBase(subject, st);
-    const x = base ? swingTitle(subject, st, base) : null;
+    const x = base ? swingTitle(subject, st, base, zeros) : null;
     if (!x) return null;
     h = { ...x };
   }
@@ -276,7 +315,7 @@ const intl = (n) => String(n).replace(/\B(?=(\d{3})+$)/g, ",");
 // characters filled in, in the longer of the two number formats (Indian can add commas)
 const fillLen = (h) => Math.max(...[intl, indian].map((f) => h.text.replace(/\{n(\d+)\}/g, (_, i) => f(h.nums[+i])).length));
 
-function swingTitle(subject, t, base) {
+function swingTitle(subject, t, base, zeros = new Set()) {
   const last = t.length - 1;
   const gaps = gapEnds(t);
   const high = seriesHigh(t);
@@ -296,7 +335,7 @@ function swingTitle(subject, t, base) {
     if (!sw) break;
     pts = collapse(t, sorted([...pts, ...sw]), keep);
   }
-  const size = (ps, then) => fillLen({ text: swingText(subject, t, ps, then), nums: ps.map(v) });
+  const size = (ps, then) => fillLen({ text: swingText(subject, t, ps, then, zeros), nums: ps.map(v) });
   let limited = null, then = true;
   for (;;) {
     if (pts.length - 2 <= MAX_MIDDLE) {
@@ -321,7 +360,7 @@ function swingTitle(subject, t, base) {
     if (lo === hi) return { text: `${subject} stayed at {n0} from ${t[0].year} to ${t[last].year}`, nums: [lo], years: [t[0].year, t[last].year] };
     return { text: `${subject} stayed between {n0} and {n1} from ${t[0].year} to ${t[last].year}`, nums: [lo, hi], years: [t[0].year, t[last].year] };
   }
-  const out = { text: swingText(subject, t, pts, then), nums: pts.map(v), years: pts.map((i) => t[i].year) };
+  const out = { text: swingText(subject, t, pts, then, zeros), nums: pts.map(v), years: pts.map((i) => t[i].year) };
   const peaks = [], dips = [];
   for (const seg of segments(t, pts)) {
     for (let j = 1; j < seg.length - 1; j++) {

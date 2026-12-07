@@ -370,6 +370,7 @@ function overTime(el) {
   const single = lines.length === 1;
   const title = S.headlines?.over_time ? fillTemplate(S.headlines.over_time) : esc(S.title);
   const gapNote = S.headlines?.over_time?.gap_note;
+  const zeroNote = S.headlines?.over_time?.zero_note;    // UNHCR 0s the title passes over ("0 or no report")
   const counts = countChanges(domain);
   // the title is at its point or length limit and leaves out a big swing: say so (the chart shows it)
   const swingsNote = S.headlines?.over_time?.more_swings ? MORE_SWINGS : "";
@@ -377,10 +378,10 @@ function overTime(el) {
   el.append(host);
   chartBlock(host, {
     id: `${S.id}-over-time`, filename: `${S.id}_over_time`, title,
-    titleNote: [gapNote, ...counts.map((c) => ({ cls: "chart__title-note--count",
+    titleNote: [gapNote, ...(zeroNote ? [{ cls: "chart__title-note--zero", html: esc(zeroNote) }] : []), ...counts.map((c) => ({ cls: "chart__title-note--count",
       html: `Who is counted changed in ${c.year}. <a href="#${c.id}" class="lim-link" data-lim="${c.id}">See Limitations</a>.` })),
       ...(swingsNote ? [{ cls: "chart__title-note--swings", html: esc(swingsNote) }] : [])],
-    summary: `${plainTitle(S.headlines?.over_time || S.title)}.${gapNote ? ` ${gapNote}` : ""}${counts.map((c) => ` Who is counted changed in ${c.year}.`).join("")}${swingsNote ? ` ${swingsNote}` : ""} Line chart of ${lines.map((l) => l.label).join(" and ")}, ${domain[0]} to ${domain[1]}.`,
+    summary: `${plainTitle(S.headlines?.over_time || S.title)}.${gapNote ? ` ${gapNote}` : ""}${zeroNote ? ` ${zeroNote}` : ""}${counts.map((c) => ` Who is counted changed in ${c.year}.`).join("")}${swingsNote ? ` ${swingsNote}` : ""} Line chart of ${lines.map((l) => l.label).join(" and ")}, ${domain[0]} to ${domain[1]}.`,
     source: sourceLine(lines.flatMap((l) => l.pts.map((p) => p.source_id)), conflictYears.length ? "Conflict years: UCDP/PRIO Armed Conflict Dataset v26.1" : ""),
     pin: { key: `chart:${S.id}:over_time` },
     draw: (w) => {
@@ -1058,9 +1059,9 @@ function wirePins(root) {
     // the title as read: no screen-reader-only words from the number links; a note under it joins as its own sentence
     const cap = fig.querySelector(".chart__title").cloneNode(true);
     cap.querySelectorAll(".sr-only, .chart__title-note--count, .chart__title-note--swings").forEach((x) => x.remove());
-    const note = cap.querySelector(".chart__title-note");
-    note?.remove();
-    const title = `${cap.textContent.trim()}${note ? `. ${note.textContent.trim()}` : ""}`;
+    const notes = [...cap.querySelectorAll(".chart__title-note")];     // the gap note and the UNHCR 0 note
+    notes.forEach((n) => n.remove());
+    const title = `${cap.textContent.trim()}${notes.map((n) => `. ${n.textContent.trim().replace(/\.$/, "")}`).join("")}${notes.length ? "." : ""}`;
     const ids = S.datasets.filter((d) => fig.querySelector(".chart__src").textContent.includes(SRC[d]?.organisation?.split(" (")[0] || "~"));
     pin({ kind: "chart", key: b.dataset.pinKey, label: title, chart_id: fig.id, place: place(), year: S.years?.[1],
       source_short: [...new Set(ids.map((d) => SRC[d].short))].join(", "), csl: SRC[ids[0]]?.csl, csls: ids.map((d) => SRC[d].csl),
