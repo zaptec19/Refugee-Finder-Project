@@ -62,6 +62,7 @@ function peak(s) {
 // characters (swing_headline, _swing_title). Two or more long gaps: only the latest stretch (_short_form). A run of 5 or
 // more years with no figure gets a note (gap_note) and is never described as a rise or a fall.
 const SWING_UP = 1.5, SWING_DOWN = 0.5, MOVE_SHARE = 0.1, MAX_MIDDLE = 4, TITLE_MAX = 190, GAP_YEARS = 5, HIGH_DROP = 0.85;
+const TINY_STEP = 0.05;     // a step of less than 5% of the larger value is not called a rise or fall
 const GAP_LEAD = "After a gap in the data, ";
 
 function gapRuns(have, years) {
@@ -98,6 +99,7 @@ function segments(t, pts) {
   return segs;
 }
 
+const tiny = (x, y) => Math.abs(y - x) < TINY_STEP * Math.max(x, y, 1);
 const legOf = (x, y) => (y.value > x.value ? "rose" : y.value < x.value ? "fell" : "was back at");
 
 function swingText(subject, t, pts, then = true) {
@@ -110,11 +112,18 @@ function swingText(subject, t, pts, then = true) {
     const a = t[seg[0]];
     if (seg.length === 1) { out.push(`${lead} ${were} {n${k}} in ${a.year}`); k += 1; return; }
     const b = t[seg[1]];
-    let txt = a.value === b.value ? `${lead} ${were} {n${k}} (${a.year}) and {n${k + 1}} (${b.year})`
+    let txt = tiny(a.value, b.value) ? `${lead} ${were} {n${k}} (${a.year}) and {n${k + 1}} (${b.year})`
       : `${lead} ${legOf(a, b)} from {n${k}} (${a.year}) to {n${k + 1}} (${b.year})`;
     k += 2;
     for (let j = 2; j < seg.length; j++) {
-      const lg = legOf(t[seg[j - 1]], t[seg[j]]);
+      const x = t[seg[j - 1]], y = t[seg[j]];
+      if (tiny(x.value, y.value)) {
+        // a tiny step is not a rise or fall: "…, were {n} (y)" in the middle, "… and were {n} (y)" at the end
+        txt += `${j === seg.length - 1 ? " and" : ","} ${were} {n${k}} (${y.year})`;
+        k += 1;
+        continue;
+      }
+      const lg = legOf(x, y);
       txt += `, ${then && j === seg.length - 1 ? "then " : ""}${lg}${lg.endsWith("at") ? "" : " to"} {n${k}} (${t[seg[j]].year})`;
       k += 1;
     }
@@ -271,6 +280,12 @@ function swingTitle(subject, t, base) {
     limited = pts.length - 2 > MAX_MIDDLE ? "points" : "length";
     pts = collapse(t, pts.filter((i) => keep.has(i) || (i !== a && i !== b)), keep);
   }
+  if (!longGap && pts.every((a, j) => j === 0 || tiny(v(pts[j - 1]), v(a)))) {
+    // every named step is tiny: the series is near-flat as told, so say where it stayed
+    const vs = t.map((p) => p.value), lo = Math.min(...vs), hi = Math.max(...vs);
+    if (lo === hi) return { text: `${subject} stayed at {n0} from ${t[0].year} to ${t[last].year}`, nums: [lo], years: [t[0].year, t[last].year] };
+    return { text: `${subject} stayed between {n0} and {n1} from ${t[0].year} to ${t[last].year}`, nums: [lo, hi], years: [t[0].year, t[last].year] };
+  }
   const out = { text: swingText(subject, t, pts, then), nums: pts.map(v), years: pts.map((i) => t[i].year) };
   const peaks = [], dips = [];
   for (const seg of segments(t, pts)) {
@@ -283,6 +298,7 @@ function swingTitle(subject, t, base) {
   if (peaks.length) out.peak = peaks.length > 1 ? peaks : peaks[0];
   if (dips.length) out.dip = dips.length > 1 ? dips : dips[0];
   if (limited) out.limited = limited;
+  if (hiddenSwing(t, pts)) out.more_swings = true;    // at its limit and still skipping a big swing: a note under the title
   return out;
 }
 

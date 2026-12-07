@@ -371,13 +371,16 @@ function overTime(el) {
   const title = S.headlines?.over_time ? fillTemplate(S.headlines.over_time) : esc(S.title);
   const gapNote = S.headlines?.over_time?.gap_note;
   const counts = countChanges(domain);
+  // the title is at its point or length limit and leaves out a big swing: say so (the chart shows it)
+  const swingsNote = S.headlines?.over_time?.more_swings ? MORE_SWINGS : "";
   const host = document.createElement("div");
   el.append(host);
   chartBlock(host, {
     id: `${S.id}-over-time`, filename: `${S.id}_over_time`, title,
     titleNote: [gapNote, ...counts.map((c) => ({ cls: "chart__title-note--count",
-      html: `Who is counted changed in ${c.year}. <a href="#${c.id}" class="lim-link" data-lim="${c.id}">See Limitations</a>.` }))],
-    summary: `${plainTitle(S.headlines?.over_time || S.title)}.${gapNote ? ` ${gapNote}` : ""}${counts.map((c) => ` Who is counted changed in ${c.year}.`).join("")} Line chart of ${lines.map((l) => l.label).join(" and ")}, ${domain[0]} to ${domain[1]}.`,
+      html: `Who is counted changed in ${c.year}. <a href="#${c.id}" class="lim-link" data-lim="${c.id}">See Limitations</a>.` })),
+      ...(swingsNote ? [{ cls: "chart__title-note--swings", html: esc(swingsNote) }] : [])],
+    summary: `${plainTitle(S.headlines?.over_time || S.title)}.${gapNote ? ` ${gapNote}` : ""}${counts.map((c) => ` Who is counted changed in ${c.year}.`).join("")}${swingsNote ? ` ${swingsNote}` : ""} Line chart of ${lines.map((l) => l.label).join(" and ")}, ${domain[0]} to ${domain[1]}.`,
     source: sourceLine(lines.flatMap((l) => l.pts.map((p) => p.source_id)), conflictYears.length ? "Conflict years: UCDP/PRIO Armed Conflict Dataset v26.1" : ""),
     pin: { key: `chart:${S.id}:over_time` },
     draw: (w) => {
@@ -929,6 +932,7 @@ function otherAngles(el) {
 // =================================================================== 10 limitations
 /** Team limitations that explain a change in who is counted (explains_change: [y1, y2]) inside the over-time chart's
  *  years: { year: y2, id: the limitation row's id }. */
+const MORE_SWINGS = "There are more big ups and downs in between. See the chart.";
 function countChanges(domain) {
   const ys = S.headlines?.over_time?.years?.length ? S.headlines.over_time.years : domain;
   return S.limitations.map((l, i) => ({ l, i })).filter(({ l }) => l.explains_change && !l.auto
@@ -1053,7 +1057,7 @@ function wirePins(root) {
     const fig = b.closest("figure");
     // the title as read: no screen-reader-only words from the number links; a note under it joins as its own sentence
     const cap = fig.querySelector(".chart__title").cloneNode(true);
-    cap.querySelectorAll(".sr-only, .chart__title-note--count").forEach((x) => x.remove());
+    cap.querySelectorAll(".sr-only, .chart__title-note--count, .chart__title-note--swings").forEach((x) => x.remove());
     const note = cap.querySelector(".chart__title-note");
     note?.remove();
     const title = `${cap.textContent.trim()}${note ? `. ${note.textContent.trim()}` : ""}`;
