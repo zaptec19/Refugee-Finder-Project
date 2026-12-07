@@ -100,9 +100,10 @@
    },
    "title": "Between fear and hope: Sri Lankan refugees in Tamil Nadu",
    "publisher": "T.R. Publications",
-   "publisher-place": "Chennai"
+   "publisher-place": "Chennai",
+   "ISBN": "9788185427966"
   },
-  "to_check": "Publisher (T.R. Publications, Chennai) is confirmed only by the author's later preface; check against a library record."
+  "check_note": "Publisher, place and year checked 7 Dec 2026 against the Library of Congress record https://lccn.loc.gov/2001358929 (T.R. Publications, Chennai, 2000; xxiv, 116 p.) and Open Library https://openlibrary.org/books/OL4004673M (same, ISBN 8185427968). Neither states an edition, so none is cited."
  },
  {
   "id": "caa-2019",
@@ -112,7 +113,7 @@
   "title": "The Citizenship (Amendment) Act, 2019 (No. 47 of 2019)",
   "csl": {
    "id": "caa-2019",
-   "type": "legislation",
+   "type": "document",
    "author": [
     {
      "literal": "Government of India"
@@ -127,12 +128,12 @@
      ]
     ]
    },
-   "title": "The Citizenship (Amendment) Act, 2019",
-   "container-title": "The Gazette of India, Extraordinary, Part II, Section 1",
-   "number": "47 of 2019",
-   "issue": "71"
+   "title": "The Citizenship (Amendment) Act, 2019 (Act No. 47 of 2019)",
+   "container-title": "The Gazette of India, Extraordinary, Part II, Section 1, No. 71",
+   "publisher": "Ministry of Law and Justice (Legislative Department)",
+   "URL": "https://egazette.gov.in/WriteReadData/2019/214646.pdf"
   },
-  "to_check": "Gazette issue No. 71 (12 Dec 2019) is from reproductions of the gazette page; check the official copy on egazette.gov.in."
+  "check_note": "Checked 7 Dec 2026 against the official e-Gazette copy https://egazette.gov.in/WriteReadData/2019/214646.pdf: \"The Gazette of India, EXTRAORDINARY, PART II, Section 1, PUBLISHED BY AUTHORITY, No. 71] NEW DELHI, THURSDAY, DECEMBER 12, 2019\", Ministry of Law and Justice (Legislative Department), Act No. 47 of 2019. No gazette ID is readable in the file's text, so none is cited."
  },
  {
   "id": "burma-citizenship-law-1982",
