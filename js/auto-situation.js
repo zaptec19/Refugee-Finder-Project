@@ -62,7 +62,8 @@ function peak(s) {
 // characters (swing_headline, _swing_title). Two or more long gaps: only the latest stretch (_short_form). A run of 5 or
 // more years with no figure gets a note (gap_note) and is never described as a rise or a fall.
 const SWING_UP = 1.5, SWING_DOWN = 0.5, MOVE_SHARE = 0.1, MAX_MIDDLE = 4, TITLE_MAX = 190, GAP_YEARS = 5, HIGH_DROP = 0.85;
-const TINY_STEP = 0.05;     // a step of less than 5% of the larger value is not called a rise or fall
+const TINY_STEP = 0.05;
+const SMALL_SHARE = 0.1;    // figures before a long gap that are all under 10% of the series high are left out of the title     // a step of less than 5% of the larger value is not called a rise or fall
 const GAP_LEAD = "After a gap in the data, ";
 
 function gapRuns(have, years) {
@@ -195,9 +196,43 @@ function swingHeadline(subject, s, base) {
   const lead = s.findIndex((p) => p.value > 0);
   const t = lead > 0 ? s.slice(lead) : s;
   const nGaps = t.filter((p, i) => i > 0 && p.year - t[i - 1].year - 1 >= GAP_YEARS).length;
+  const small = smallFirst(subject, t);
+  if (small) return small;
   if (nGaps >= 2) return shortForm(subject, t);
   const h = swingTitle(subject, t, base);
   if (nGaps && !h) return shortForm(subject, t);     // one gap: the gap title, unless even its fixed points cannot fit
+  return h;
+}
+
+function smallSpan(ys) {
+  if (ys.length === 1) return `only a small figure for ${ys[0]}`;
+  if (ys[ys.length - 1] - ys[0] === ys.length - 1) return `only small figures for ${ys[0]}–${ys[ys.length - 1]}`;
+  return `only small figures for some years from ${ys[0]} to ${ys[ys.length - 1]}`;
+}
+
+// small figures before a long gap don't use up the title: the title starts after the latest gap before which every
+// figure is under SMALL_SHARE of the series high, and the gap note says what was left out
+function smallFirst(subject, t) {
+  const top = Math.max(...t.map((p) => p.value));
+  let cut = 0;
+  t.forEach((p, i) => {
+    if (i > 0 && p.year - t[i - 1].year - 1 >= GAP_YEARS && t.slice(0, i).every((q) => q.value < SMALL_SHARE * top)) cut = i;
+  });
+  if (!cut) return null;
+  let rest = t.slice(cut);
+  const first = rest.findIndex((p) => p.value > 0);
+  if (first < 0) return null;
+  rest = rest.slice(first);
+  const gaps = rest.filter((p, i) => i > 0 && p.year - rest[i - 1].year - 1 >= GAP_YEARS).length;
+  if (rest.length < 2 || gaps >= 2) return null;
+  const base = overTimeBase(subject, rest);
+  const x = base ? swingTitle(subject, rest, base) : null;
+  if (!x) return null;
+  const h = { ...x };
+  const left = t.slice(0, cut + first).filter((p) => p.value > 0).map((p) => p.year);
+  const more = gapNote(rest, h.years);
+  h.gap_note = `Before ${rest[0].year}, ${smallSpan(left)}.${more ? ` ${more}` : ""}`;
+  h.small_before = rest[0].year;
   return h;
 }
 
